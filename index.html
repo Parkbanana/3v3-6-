@@ -500,6 +500,7 @@
   </div>
 
   <div id="toast"></div>
+<div id="lockTag" class="hidden" style="position:fixed;left:50%;top:calc(50% + 30px);transform:translateX(-50%);z-index:19;pointer-events:none;padding:3px 10px;border:2px solid #fff;border-radius:99px;font-size:12px;font-weight:800;color:#fff;white-space:nowrap;"></div>
 
   <!-- Zero-Copy Hardware Camera Video -->
   <video id="arVideo" playsinline webkit-playsinline muted autoplay></video>
@@ -826,6 +827,7 @@
       <div id="netRoom" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
         <div>รหัสห้อง <span id="netRoomCode" class="font-hud" style="font-size:24px;color:var(--cyan);letter-spacing:.2em;"></span></div>
         <div style="font-size:11px;color:var(--muted);">เลือกสีให้ตรงกับเสื้อที่คุณใส่</div>
+        <button id="netModeBtn" class="btn btn-cyan" style="width:100%;"></button>
         <div id="netHues" style="display:flex;flex-wrap:wrap;justify-content:center;gap:4px;"></div>
         <div id="netPlayers" style="display:flex;flex-direction:column;gap:3px;text-align:left;"></div>
         <div style="display:flex;gap:6px;"><button id="netTeamBtn" class="btn" style="flex:1;">เปลี่ยนทีม</button><button id="netStartBtn" class="btn btn-gold" style="flex:1;">เริ่มเกม</button><button id="netLeaveBtn" class="btn btn-crimson" style="flex:1;">ออกจากห้อง</button></div>
@@ -1576,7 +1578,7 @@ void main(){
       $('hudEmpBadge').textContent=game.emp;
       $('flashBadge').textContent=game.flashN; $('smokeBadge').textContent=game.smokeN;
       $('hudShieldBar').style.width=`${Math.max(0,game.shield/60*100)}%`;
-      $('hudWaveText').textContent=game.mode==='blitz'?`BLITZ ${Math.ceil(game.timeLeft)}s`:game.mode==='party'?`น้ำเงิน ${game.teamA} : ${game.teamB} แดง`:game.mode==='online'?`น้ำเงิน ${game.teamA} : ${game.teamB} แดง · ${Math.floor(game.timeLeft/60)}:${String(Math.floor(game.timeLeft%60)).padStart(2,'0')}`:`WAVE ${game.wave}`;
+      $('hudWaveText').textContent=game.mode==='blitz'?`BLITZ ${Math.ceil(game.timeLeft)}s`:game.mode==='party'?`น้ำเงิน ${game.teamA} : ${game.teamB} แดง`:game.mode==='online'&&game.ffa?`คุณ ${game.myTags} · คู่แข่งสูงสุด ${game.topTags} /10 · ${Math.floor(game.timeLeft/60)}:${String(Math.floor(game.timeLeft%60)).padStart(2,'0')}`:game.mode==='online'?`น้ำเงิน ${game.teamA} : ${game.teamB} แดง · ${Math.floor(game.timeLeft/60)}:${String(Math.floor(game.timeLeft%60)).padStart(2,'0')}`:`WAVE ${game.wave}`;
     }
 
     let bannerT=null, launching=false, wakeLock=null;
@@ -1654,7 +1656,7 @@ void main(){
       game.active=false;
       resetMatchFx();
       try{
-        if(save.camEnabled) await startCamera(cam.facing); else stopCamera();
+        if(save.camEnabled||mode==='online') await startCamera(cam.facing); else stopCamera();
         if(gyroAsk) await gyroAsk;
       } finally { launching=false; }
       resetDailyMissions();
@@ -1674,7 +1676,7 @@ void main(){
       if(on){ $('hudAiPickBtn').classList.add('hidden'); cv.targets=[]; syncOnline();
         const me=net.s&&net.s.players[net.id];
         if(!me||net.s.phase!=='play'){leaveMatch();$('hubScreen').classList.remove('hidden');return;}
-        const foes=Object.values(net.s.players).filter(p=>p.team!==me.team).map(p=>`${p.name}: เสื้อ${HUES.find(h=>h[0]===p.hue)[1]}`);
+        const foes=Object.entries(net.s.players).filter(([k,p])=>k!==net.id&&isFoe(net.s,me,p)).map(([,p])=>p).map(p=>`${p.name}: เสื้อ${HUES.find(h=>h[0]===p.hue)[1]}`);
         showBanner('ออนไลน์',`เป้าหมาย — ${foes.join(' , ')}`);
         if(!cam.live)toast('กล้องไม่ติด จึงยิงผู้เล่นอื่นไม่ได้');
       }
@@ -1690,7 +1692,7 @@ void main(){
       $('hitVignette').style.opacity='0'; $('empVignette').style.opacity='0';
     }
     function leaveMatch(){
-      game.active=false; resetMatchFx(); stopCamera(); if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;} $('hudLayer').style.display='none';
+      game.active=false; lock=null; $('lockTag').classList.add('hidden'); resetMatchFx(); stopCamera(); if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;} $('hudLayer').style.display='none';
     }
     function endMatch(title){
       leaveMatch();
@@ -1871,7 +1873,7 @@ void main(){
         }
         if(game.mode==='blitz'){game.timeLeft-=dt;if(game.timeLeft<=0){endMatch('BLITZ FINISH');return;}$('hudWaveText').textContent=`BLITZ ${Math.ceil(game.timeLeft)}s`;}
         else if(game.waveDelay>0){game.waveDelay-=dt;if(game.waveDelay<=0){game.wave++;game.hp=Math.min(game.maxHp,game.hp+35);if(game.emp<3)game.emp++;spawnWave(game.wave);updateHud();}}
-        cv.timer+=dt; if(cv.timer>=0.1){cv.timer=0;if(game.mode!=='online')runCVTick();}
+        cv.timer+=dt; if(cv.timer>=0.1){cv.timer=0;if(game.mode!=='online')runCVTick();else updateLock();}
         for(const d of game.drones){
           if(d.flash>0)d.flash-=dt;
           if(game.stun>0)continue;
@@ -2157,7 +2159,10 @@ void main(){
     $('netCreateBtn').onclick=()=>{askSensors();net.tries=0;createRoom();};
     $('netJoinBtn').onclick=()=>{askSensors();joinRoom();};
     $('netStartBtn').onclick=()=>{askSensors();startOnlineMatch();};
-    $('netTeamBtn').onclick=()=>{const me=net.s&&net.s.players[net.id];if(me)setMine({team:me.team?0:1});};
+    $('netTeamBtn').onclick=()=>{const me=net.s&&net.s.players[net.id];if(!me)return; const team=me.team?0:1;
+      if(Object.values(net.s.players).filter(p=>p.team===team).length>=TEAM_SIZE)return toast('ทีมนั้นครบ 3 คนแล้ว');
+      setMine({team});};
+    $('netModeBtn').onclick=()=>{if(!net.host||!net.s||net.s.phase!=='lobby')return;net.s.mode=net.s.mode==='ffa'?'team':'ffa';broadcast();};
     $('netLeaveBtn').onclick=()=>netLeave();
     $('netCloseBtn').onclick=()=>{if(!net.peer)game.mode=selectedMode;$('netModal').classList.remove('open');};
     document.querySelectorAll('.fs-btn').forEach(b=>b.onclick=toggleFullscreen);
@@ -2251,7 +2256,8 @@ void main(){
     window.addEventListener('resize',()=>{if(forced&&window.innerWidth>window.innerHeight)setForced(false);});
 
     /* ===== ออนไลน์ (WebRTC ผ่าน PeerJS, เจ้าของห้องเป็นคนคุมคะแนน) ===== */
-    const PREFIX='thep6-v1-', MATCH_TIME=300, WIN=15, MAX_PLAYERS=6;
+    const PREFIX='thep6-v1-', MATCH_TIME=300, WIN=15, FFA_WIN=10, MAX_PLAYERS=6, TEAM_SIZE=3;
+    const isFoe=(s,me,p)=>s.mode==='ffa'||p.team!==me.team;
     const HUES=[[0,'แดง'],[50,'เหลือง'],[130,'เขียว'],[220,'น้ำเงิน'],[285,'ม่วง'],[325,'ชมพู']];
     const net={peer:null,host:false,code:'',id:'',conns:new Map(),up:null,s:null,timer:null,last:0,lastShot:{},tries:0};
     const isOnline=()=>game.mode==='online';
@@ -2286,7 +2292,7 @@ void main(){
       const peer=net.peer=makePeer(PREFIX+net.code);
       peer.on('error',peerError);
       peer.on('open',()=>{
-        net.id='host'; net.s={phase:'lobby',players:{},a:0,b:0,time:MATCH_TIME}; addPlayer('host',$('netName').value);
+        net.id='host'; net.s={phase:'lobby',mode:'team',players:{},a:0,b:0,time:MATCH_TIME}; addPlayer('host',$('netName').value);
         net.last=performance.now(); net.timer=setInterval(hostTick,250); netStatus('แจกรหัสนี้ให้เพื่อน'); renderLobby();
       });
       peer.on('connection',c=>{
@@ -2317,7 +2323,7 @@ void main(){
         net.conns.set(id,c); addPlayer(id,m.name); broadcast();
       } else if(!net.s.players[id])return;
       else if(m.t==='set'&&net.s.phase==='lobby'){
-        const p=net.s.players[id]; if(m.hue!==undefined)p.hue=freeHue(m.hue,id); if(m.team===0||m.team===1)p.team=m.team; broadcast();
+        const p=net.s.players[id]; if(m.hue!==undefined)p.hue=freeHue(m.hue,id); if((m.team===0||m.team===1)&&m.team!==p.team){if(Object.values(net.s.players).filter(x=>x.team===m.team).length<TEAM_SIZE)p.team=m.team;} broadcast();
       } else if(m.t==='hit')hostHit(id,m.target,m.dmg);
     }
     function clientReceive(m){
@@ -2332,7 +2338,7 @@ void main(){
     }
     function hostHit(from,to,dmg){
       const s=net.s, a=s.players[from], b=s.players[to];
-      if(s.phase!=='play'||!a||!b||a.team===b.team||a.down>0||b.down>0)return;
+      if(s.phase!=='play'||!a||!b||!isFoe(s,a,b)||a.down>0||b.down>0)return;
       const now=performance.now(); if(now-(net.lastShot[from]||0)<70)return; net.lastShot[from]=now;
       dmg=Math.max(1,Math.min(90,Math.round(Number(dmg)||0)));
       const absorbed=Math.min(b.shield,dmg); b.shield-=absorbed; b.hp=Math.max(0,b.hp-(dmg-absorbed)); b.quiet=0;
@@ -2341,8 +2347,9 @@ void main(){
     }
     function checkWin(){
       const s=net.s; if(!s||s.phase!=='play')return;
-      const teams=new Set(Object.values(s.players).map(p=>p.team));
-      if(s.a>=WIN||s.b>=WIN||s.time<=0||teams.size<2)s.phase='end';
+      const all=Object.values(s.players);
+      const done=s.mode==='ffa'?all.length<2||all.some(p=>p.tags>=FFA_WIN):s.a>=WIN||s.b>=WIN||new Set(all.map(p=>p.team)).size<2;
+      if(done||s.time<=0)s.phase='end';
     }
     function hostTick(){
       const now=performance.now(), dt=(now-net.last)/1000; net.last=now;
@@ -2357,7 +2364,9 @@ void main(){
     }
     function startOnlineMatch(){
       const s=net.s; if(!net.host||!s)return;
-      if(new Set(Object.values(s.players).map(p=>p.team)).size<2)return toast('ต้องมีผู้เล่นทั้งสองทีม');
+      const all=Object.values(s.players);
+      if(s.mode==='ffa'){if(all.length<2)return toast('ต้องมีผู้เล่นอย่างน้อย 2 คน');}
+      else if(new Set(all.map(p=>p.team)).size<2)return toast('ต้องมีผู้เล่นทั้งสองทีม');
       Object.values(s.players).forEach(p=>Object.assign(p,{hp:170,shield:60,down:0,quiet:9,tags:0}));
       Object.assign(s,{phase:'play',a:0,b:0,time:MATCH_TIME}); net.last=performance.now(); broadcast();
     }
@@ -2367,7 +2376,9 @@ void main(){
       const me=s.players[net.id]; if(!me)return;
       if(s.phase==='play'&&prev!=='play'){$('netModal').classList.remove('open');$('summaryModal').classList.remove('open');launchGame('online');return;}
       if(s.phase==='end'&&prev==='play'){
-        const win=s.a===s.b?'เสมอ':(s.a>s.b?0:1)===me.team?'ทีมคุณชนะ':'ทีมคุณแพ้';
+        let win=s.a===s.b?'เสมอ':(s.a>s.b?0:1)===me.team?'ทีมคุณชนะ':'ทีมคุณแพ้';
+        if(s.mode==='ffa'){const top=Math.max(...Object.values(s.players).map(p=>p.tags)), winners=Object.values(s.players).filter(p=>p.tags===top);
+          win=me.tags<top?`${winners[0].name} ชนะ`:winners.length>1?'เสมอ':'คุณชนะ';}
         if(game.active&&isOnline()){game.tags=me.tags;game.score=me.tags*200;syncOnline();endMatch(win);}
         if(net.host){s.phase='lobby';setTimeout(broadcast,300);}
         return;
@@ -2379,24 +2390,48 @@ void main(){
       if(me.hp+me.shield<game.hp+game.shield-0.5){$('hitVignette').style.opacity='1';setTimeout(()=>$('hitVignette').style.opacity='0',150);if(navigator.vibrate)navigator.vibrate(60);}
       if(game.down>0&&me.down<=0)game.ammo=game.maxAmmo;
       game.hp=me.hp; game.shield=me.shield; game.down=me.down; if(me.down>0)game.firing=false;
-      game.teamA=s.a; game.teamB=s.b; game.timeLeft=s.time;
+      game.teamA=s.a; game.teamB=s.b; game.timeLeft=s.time; game.ffa=s.mode==='ffa';
+      game.myTags=me.tags; game.topTags=Math.max(0,...Object.entries(s.players).filter(([k])=>k!==net.id).map(([,p])=>p.tags));
       $('downScreen').classList.toggle('hidden',me.down<=0); $('downCount').textContent=Math.max(1,Math.ceil(me.down));
       updateHud();
     }
-    // หาผู้เล่นฝั่งตรงข้ามจากสีเสื้อตรงเป้าเล็ง
-    function aimedPlayer(){
+    // หาคู่ต่อสู้จากสีเสื้อในกรอบกลางจอ (กรอบกว้างขึ้นเพื่อให้เล็งง่าย)
+    const AIM_BOX=17, AIM_MIN=18, AIM_TOL=24, LOCK_MS=300;
+    let lock=null;
+    const hueGap=(a,b)=>Math.min(Math.abs(a-b),360-Math.abs(a-b));
+    function scanTarget(){
       const s=net.s, me=s&&s.players[net.id]; if(!me||!cam.live||arVideo.readyState<2)return null;
       drawCamFrame();
-      const r=videoRect(), mx=r.mirror?VW()-VW()/2:VW()/2;
-      const x=Math.max(0,Math.min(89,Math.round((mx-r.x)/r.w*96)-3)), y=Math.max(0,Math.min(47,Math.round((VH()/2-r.y)/r.h*54)-3));
-      const d=cvCtx.getImageData(x,y,7,7).data, foes=Object.entries(s.players).filter(([,p])=>p.team!==me.team&&p.down<=0);
-      const count=foes.map(()=>0);
+      const r=videoRect(), half=AIM_BOX>>1;
+      const x=Math.max(0,Math.min(96-AIM_BOX,Math.round((VW()/2-r.x)/r.w*96)-half)), y=Math.max(0,Math.min(54-AIM_BOX,Math.round((VH()/2-r.y)/r.h*54)-half));
+      const d=cvCtx.getImageData(x,y,AIM_BOX,AIM_BOX).data, count={};
       for(let i=0;i<d.length;i+=4){
-        const [h,sat,val]=rgbToHsv(d[i],d[i+1],d[i+2]); if(sat<0.42||val<0.2)continue;
-        foes.forEach(([,p],k)=>{if(Math.min(Math.abs(h-p.hue),360-Math.abs(h-p.hue))<17)count[k]++;});
+        const [h,sat,val]=rgbToHsv(d[i],d[i+1],d[i+2]); if(sat<0.38||val<0.18)continue;
+        if(h>8&&h<40&&sat<0.65)continue; // ตัดสีผิวและพื้นไม้
+        // จัดพิกเซลให้สีที่ใกล้ที่สุดสีเดียว
+        let hue=null,gap=AIM_TOL;
+        for(const [v] of HUES){const g=hueGap(h,v);if(g<gap){gap=g;hue=v;}}
+        if(hue!==null)count[hue]=(count[hue]||0)+1;
       }
-      let best=-1; count.forEach((c,k)=>{if(c>=15&&(best<0||c>count[best]))best=k;});
-      return best<0?null:{id:foes[best][0],name:foes[best][1].name};
+      let best=null,most=AIM_MIN-1;
+      for(const [id,p] of Object.entries(s.players)){
+        const c=count[p.hue]||0;
+        if(id!==net.id&&isFoe(s,me,p)&&p.down<=0&&c>most){most=c;best={id,name:p.name,hue:p.hue};}
+      }
+      return best;
+    }
+    // จำเป้าไว้ช่วงสั้นๆ กันหลุดตอนมือสั่น
+    function aimedPlayer(){
+      const now=performance.now(), t=scanTarget();
+      if(t)lock={...t,at:now};
+      if(!lock||now-lock.at>LOCK_MS)return null;
+      const p=net.s&&net.s.players[lock.id];
+      return p&&p.down<=0?lock:null;
+    }
+    function updateLock(){
+      const t=game.active&&isOnline()&&!game.down?aimedPlayer():null, el=$('lockTag');
+      el.classList.toggle('hidden',!t);
+      if(t){el.textContent=`🎯 ${t.name}`;el.style.background=`hsla(${t.hue},80%,40%,.85)`;}
     }
     function onlineShot(b){
       const t=aimedPlayer(); if(!t)return false;
@@ -2415,15 +2450,18 @@ void main(){
       if(!inRoom)return;
       const me=s.players[net.id];
       $('netRoomCode').textContent=net.code;
+      const ffa=s.mode==='ffa', mb=$('netModeBtn');
+      mb.textContent=ffa?'โหมด: 6 คนดวลกัน (ใครครบ 10 แท็กก่อนชนะ)':'โหมด: ทีม 3v3 (ทีมครบ 15 แท็กชนะ)';
+      mb.disabled=!net.host; $('netTeamBtn').classList.toggle('hidden',ffa);
       $('netHues').innerHTML='';
       HUES.forEach(([h,n])=>{const taken=Object.entries(s.players).some(([k,p])=>k!==net.id&&p.hue===h), c=document.createElement('button');
         c.className=`chip ${me.hue===h?'on':''}`; c.disabled=taken; c.style.cssText=`border-color:hsl(${h},85%,55%);background:hsl(${h},75%,${me.hue===h?45:20}%);opacity:${taken?0.3:1};`;
         c.textContent=n; c.onclick=()=>setMine({hue:h}); $('netHues').appendChild(c);});
       const list=$('netPlayers'); list.innerHTML='';
       Object.entries(s.players).forEach(([k,p])=>{const row=document.createElement('div');
-        row.style.cssText=`display:flex;justify-content:space-between;padding:4px 8px;border-left:4px solid ${p.team?'#FF3B5C':'#3b82f6'};background:rgba(255,255,255,.07);font-size:12px;`;
+        row.style.cssText=`display:flex;justify-content:space-between;padding:4px 8px;border-left:4px solid ${ffa?`hsl(${p.hue},85%,55%)`:p.team?'#FF3B5C':'#3b82f6'};background:rgba(255,255,255,.07);font-size:12px;`;
         const a=document.createElement('span'), b=document.createElement('span');
-        a.textContent=p.name+(k===net.id?' (คุณ)':''); b.textContent=`${p.team?'ทีมแดง':'ทีมน้ำเงิน'} · เสื้อ${(HUES.find(h=>h[0]===p.hue)||[0,'?'])[1]}`;
+        a.textContent=p.name+(k===net.id?' (คุณ)':''); b.textContent=`${ffa?'':(p.team?'ทีมแดง':'ทีมน้ำเงิน')+' · '}เสื้อ${(HUES.find(h=>h[0]===p.hue)||[0,'?'])[1]}`;
         row.append(a,b); list.appendChild(row);});
       $('netStartBtn').classList.toggle('hidden',!net.host);
       $('netWait').classList.toggle('hidden',net.host);
