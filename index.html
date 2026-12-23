@@ -1692,7 +1692,7 @@ void main(){
       $('hitVignette').style.opacity='0'; $('empVignette').style.opacity='0';
     }
     function leaveMatch(){
-      game.active=false; lock=null; $('lockTag').classList.add('hidden'); resetMatchFx(); stopCamera(); if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;} $('hudLayer').style.display='none';
+      game.active=false; lock=null; seen=[]; clearNames(); $('lockTag').classList.add('hidden'); resetMatchFx(); stopCamera(); if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;} $('hudLayer').style.display='none';
     }
     function endMatch(title){
       leaveMatch();
@@ -2395,49 +2395,109 @@ void main(){
       $('downScreen').classList.toggle('hidden',me.down<=0); $('downCount').textContent=Math.max(1,Math.ceil(me.down));
       updateHud();
     }
-    // หาคู่ต่อสู้จากสีเสื้อในกรอบกลางจอ (กรอบกว้างขึ้นเพื่อให้เล็งง่าย)
-    const AIM_BOX=17, AIM_MIN=18, AIM_TOL=24, LOCK_MS=300;
-    let lock=null;
+    // ตรวจหาเสื้อคู่ต่อสู้ทั้งภาพด้วยความละเอียดสูง จึงจับคนที่อยู่ไกลได้
+    const DW=384, DH=216, MIN_PIX=10, AIM_TOL=24, LOCK_MS=300, SCAN_MS=80, HOLD_MS=350;
+    const detCanvas=document.createElement('canvas'); detCanvas.width=DW; detCanvas.height=DH;
+    const detCtx=detCanvas.getContext('2d',{willReadFrequently:true});
+    const hueMap=new Int16Array(DW*DH), stack=new Int32Array(DW*DH);
+    let lock=null, seen=[], seenAt=-1e9;
     const hueGap=(a,b)=>Math.min(Math.abs(a-b),360-Math.abs(a-b));
-    function scanTarget(){
-      const s=net.s, me=s&&s.players[net.id]; if(!me||!cam.live||arVideo.readyState<2)return null;
-      drawCamFrame();
-      const r=videoRect(), half=AIM_BOX>>1;
-      const x=Math.max(0,Math.min(96-AIM_BOX,Math.round((VW()/2-r.x)/r.w*96)-half)), y=Math.max(0,Math.min(54-AIM_BOX,Math.round((VH()/2-r.y)/r.h*54)-half));
-      const d=cvCtx.getImageData(x,y,AIM_BOX,AIM_BOX).data, count={};
-      for(let i=0;i<d.length;i+=4){
-        const [h,sat,val]=rgbToHsv(d[i],d[i+1],d[i+2]); if(sat<0.38||val<0.18)continue;
+    function scanFoes(){
+      const s=net.s, me=s&&s.players[net.id], now=performance.now();
+      if(!me||!cam.live||arVideo.readyState<2)return seen=[];
+      if(now-seenAt<SCAN_MS)return seen;
+      seenAt=now;
+      detCtx.setTransform(1,0,0,1,0,0);
+      if(forced){detCtx.translate(0,DH);detCtx.rotate(-Math.PI/2);detCtx.drawImage(arVideo,0,0,DH,DW);}
+      else detCtx.drawImage(arVideo,0,0,DW,DH);
+      const d=detCtx.getImageData(0,0,DW,DH).data;
+      for(let i=0;i<DW*DH;i++){
+        hueMap[i]=-1;
+        const r=d[i*4],g=d[i*4+1],bl=d[i*4+2], mx=Math.max(r,g,bl), mn=Math.min(r,g,bl);
+        if(mx<46||mx-mn<mx*0.38)continue; // มืดเกินหรือสีซีด
+        const [h,sat]=rgbToHsv(r,g,bl);
         if(h>8&&h<40&&sat<0.65)continue; // ตัดสีผิวและพื้นไม้
-        // จัดพิกเซลให้สีที่ใกล้ที่สุดสีเดียว
-        let hue=null,gap=AIM_TOL;
-        for(const [v] of HUES){const g=hueGap(h,v);if(g<gap){gap=g;hue=v;}}
-        if(hue!==null)count[hue]=(count[hue]||0)+1;
+        let gap=AIM_TOL;
+        for(const [v] of HUES){const x=hueGap(h,v);if(x<gap){gap=x;hueMap[i]=v;}}
       }
-      let best=null,most=AIM_MIN-1;
-      for(const [id,p] of Object.entries(s.players)){
-        const c=count[p.hue]||0;
-        if(id!==net.id&&isFoe(s,me,p)&&p.down<=0&&c>most){most=c;best={id,name:p.name,hue:p.hue};}
+      const foeByHue={};
+      for(const [id,p] of Object.entries(s.players)) if(id!==net.id&&isFoe(s,me,p)&&p.down<=0)foeByHue[p.hue]={id,name:p.name,hue:p.hue};
+      // รวมพิกเซลสีเดียวกันที่ติดกันเป็นก้อน เก็บก้อนใหญ่สุดของแต่ละคน
+      const best={};
+      for(let start=0;start<DW*DH;start++){
+        const hue=hueMap[start]; if(hue<0||!foeByHue[hue])continue;
+        let n=0,top=0,x0=DW,y0=DH,x1=0,y1=0; stack[top++]=start; hueMap[start]=-1;
+        while(top){
+          const i=stack[--top], x=i%DW, y=(i/DW)|0; n++;
+          if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y;
+          for(const j of [x>0?i-1:-1,x<DW-1?i+1:-1,i-DW,i+DW]) if(j>=0&&j<DW*DH&&hueMap[j]===hue){hueMap[j]=-1;stack[top++]=j;}
+        }
+        const fill=n/((x1-x0+1)*(y1-y0+1));
+        if(n>=MIN_PIX&&fill>=0.35)(best[hue]=best[hue]||[]).push({n,x0,y0,x1,y1});
       }
-      return best;
+      for(const hue in best){
+        const parts=best[hue].sort((a,b)=>b.n-a.n), c=parts.shift();
+        const gap=Math.max(3,Math.max(c.x1-c.x0,c.y1-c.y0)*0.4);
+        for(const q of parts){
+          if(q.x0>c.x1+gap||q.x1<c.x0-gap||q.y0>c.y1+gap||q.y1<c.y0-gap)continue;
+          c.x0=Math.min(c.x0,q.x0);c.y0=Math.min(c.y0,q.y0);c.x1=Math.max(c.x1,q.x1);c.y1=Math.max(c.y1,q.y1);
+        }
+        best[hue]=c;
+      }
+      const r=videoRect();
+      const found=Object.entries(best).map(([hue,c])=>{
+        const w=(c.x1-c.x0+1)/DW*r.w, h=(c.y1-c.y0+1)/DH*r.h;
+        let x=r.x+c.x0/DW*r.w; if(r.mirror)x=VW()-x-w;
+        return {...foeByHue[hue],x,y:r.y+c.y0/DH*r.h,w,h,at:now};
+      });
+      // ถ้าหลุดชั่วครู่ให้คงกรอบเดิมไว้ ไฮไลท์จะได้ไม่กะพริบ
+      for(const o of seen) if(now-o.at<HOLD_MS&&foeByHue[o.hue]?.id===o.id&&!found.some(f=>f.id===o.id))found.push(o);
+      return seen=found;
     }
-    // จำเป้าไว้ช่วงสั้นๆ กันหลุดตอนมือสั่น
+    // เป้าอยู่ในตัวคู่ต่อสู้ (เผื่อขอบให้) ถือว่าเล็งโดน
     function aimedPlayer(){
-      const now=performance.now(), t=scanTarget();
-      if(t)lock={...t,at:now};
+      const now=performance.now(), cx=VW()/2, cy=VH()/2;
+      let hit=null, near=Infinity;
+      for(const t of scanFoes()){
+        const px=Math.max(22,t.w*0.3), py=Math.max(22,t.h*0.3);
+        if(cx<t.x-px||cx>t.x+t.w+px||cy<t.y-py||cy>t.y+t.h+py)continue;
+        const q=Math.hypot(cx-(t.x+t.w/2),cy-(t.y+t.h/2));
+        if(q<near){near=q;hit=t;}
+      }
+      if(hit)lock={...hit,at:now};
       if(!lock||now-lock.at>LOCK_MS)return null;
       const p=net.s&&net.s.players[lock.id];
       return p&&p.down<=0?lock:null;
     }
+    const nameTags=new Map();
+    function dropTag(id){const e=nameTags.get(id);e.box.remove();e.remove();nameTags.delete(id);}
+    function clearNames(){[...nameTags.keys()].forEach(dropTag);}
     function updateLock(){
-      const t=game.active&&isOnline()&&!game.down?aimedPlayer():null, el=$('lockTag');
+      const on=game.active&&isOnline()&&!game.down, t=on?aimedPlayer():null, el=$('lockTag');
       el.classList.toggle('hidden',!t);
       if(t){el.textContent=`🎯 ${t.name}`;el.style.background=`hsla(${t.hue},80%,40%,.85)`;}
+      // ชื่อลอยเหนือหัวศัตรู
+      const list=on?scanFoes():[];
+      [...nameTags.keys()].forEach(id=>{if(!list.some(f=>f.id===id))dropTag(id);});
+      for(const f of list){
+        let e=nameTags.get(f.id);
+        if(!e){e=document.createElement('div');e.className='foe-name';
+          e.style.cssText='position:fixed;z-index:9;pointer-events:none;transform:translate(-50%,-100%);padding:2px 8px;border-radius:6px;border:1.5px solid #fff;font-size:12px;font-weight:800;color:#fff;white-space:nowrap;';
+          e.box=document.createElement('div');e.box.className='foe-box';
+          e.box.style.cssText=`position:fixed;z-index:8;pointer-events:none;box-sizing:border-box;border-radius:8px;border:3px solid hsl(${f.hue},100%,60%);background:hsla(${f.hue},100%,55%,.28);box-shadow:0 0 0 1px #fff,0 0 14px 4px hsl(${f.hue},100%,55%);transition:all .09s linear;`;
+          $('lockTag').parentElement.append(e.box,e);nameTags.set(f.id,e);}
+        const bw=Math.max(26,f.w+8), bh=Math.max(34,f.h+8);
+        Object.assign(e.box.style,{left:`${f.x+f.w/2-bw/2}px`,top:`${f.y+f.h/2-bh/2}px`,width:`${bw}px`,height:`${bh}px`,borderWidth:t&&t.id===f.id?'5px':'3px'});
+        const p=net.s.players[f.id];
+        e.textContent=`${f.name} ♥${Math.ceil(p.hp+p.shield)}`; e.style.background=`hsla(${f.hue},80%,38%,.9)`;
+        e.style.left=`${f.x+f.w/2}px`; e.style.top=`${Math.max(60,f.y+f.h/2-bh/2-6)}px`;
+      }
     }
     function onlineShot(b){
       const t=aimedPlayer(); if(!t)return false;
       const dmg=b.dmg*b.pellets;
       if(net.host)hostHit('host',t.id,dmg); else if(net.up&&net.up.open)net.up.send({t:'hit',target:t.id,dmg});
-      game.hitMarker=0.16; sfx.hit(); spawnSparks(VW()/2,VH()/2,'#F5C451',10); spawnFloat(VW()/2,VH()/2-22,`โดน ${t.name}`,'#F5C451');
+      game.hitMarker=0.16; sfx.hit(); spawnSparks(VW()/2,VH()/2,'#F5C451',10); spawnFloat(VW()/2,VH()/2-22,`-${dmg} ${t.name}`,'#F5C451');
       return true;
     }
     function setMine(change){
