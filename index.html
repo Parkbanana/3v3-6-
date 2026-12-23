@@ -2330,19 +2330,30 @@ void main(){
       if(!m||typeof m!=='object')return;
       if(m.t==='full')return netLeave('ห้องเต็มหรือเกมเริ่มไปแล้ว');
       if(m.t==='state')applyState(m.s);
+      else if(m.t==='dmg'||m.t==='hurt')onDamage(m);
     }
     function broadcast(){
       if(!net.host||!net.s)return;
       for(const c of net.conns.values())if(c.open)c.send({t:'state',s:net.s});
       applyState(net.s);
     }
+    function onDamage(m){
+      if(!game.active||!isOnline())return;
+      if(m.t==='dmg')showDmg(`-${m.dmg} ${m.name}${m.kill?' · แท็ก!':''}`,m.kill?'#F5C451':'#fff');
+      else showDmg(`-${m.dmg} จาก ${m.name}`,'#FF3B5C',true);
+    }
+    function sendTo(id,m){if(id===net.id)onDamage(m);else{const c=net.conns.get(id);if(c&&c.open)c.send(m);}}
     function hostHit(from,to,dmg){
       const s=net.s, a=s.players[from], b=s.players[to];
       if(s.phase!=='play'||!a||!b||!isFoe(s,a,b)||a.down>0||b.down>0)return;
-      const now=performance.now(); if(now-(net.lastShot[from]||0)<70)return; net.lastShot[from]=now;
+      // ยอมให้ข้อความยิงมาถึงเป็นกลุ่มได้ (เน็ตหน่วง) โดยยังจำกัดอัตรายิง
+      const now=performance.now(), q=net.lastShot[from]||{n:6,at:now};
+      q.n=Math.min(6,q.n+(now-q.at)/70); q.at=now; net.lastShot[from]=q; if(q.n<1)return; q.n-=1;
       dmg=Math.max(1,Math.min(90,Math.round(Number(dmg)||0)));
       const absorbed=Math.min(b.shield,dmg); b.shield-=absorbed; b.hp=Math.max(0,b.hp-(dmg-absorbed)); b.quiet=0;
-      if(b.hp<=0){b.down=4;a.tags++;if(a.team===0)s.a++;else s.b++;}
+      const kill=b.hp<=0;
+      if(kill){b.down=4;a.tags++;if(a.team===0)s.a++;else s.b++;}
+      sendTo(from,{t:'dmg',dmg,name:b.name,kill}); sendTo(to,{t:'hurt',dmg,name:a.name});
       checkWin(); broadcast();
     }
     function checkWin(){
@@ -2396,7 +2407,7 @@ void main(){
       updateHud();
     }
     // ตรวจหาเสื้อคู่ต่อสู้ทั้งภาพด้วยความละเอียดสูง จึงจับคนที่อยู่ไกลได้
-    const DW=384, DH=216, MIN_PIX=10, AIM_TOL=24, LOCK_MS=300, SCAN_MS=80, HOLD_MS=350;
+    const DW=384, DH=216, MIN_PIX=10, AIM_TOL=22, AIM_MARGIN=8, AIM_PAD=12, LOCK_MS=200, SCAN_MS=80, HOLD_MS=350;
     const detCanvas=document.createElement('canvas'); detCanvas.width=DW; detCanvas.height=DH;
     const detCtx=detCanvas.getContext('2d',{willReadFrequently:true});
     const hueMap=new Int16Array(DW*DH), stack=new Int32Array(DW*DH);
@@ -2417,8 +2428,9 @@ void main(){
         if(mx<46||mx-mn<mx*0.38)continue; // มืดเกินหรือสีซีด
         const [h,sat]=rgbToHsv(r,g,bl);
         if(h>8&&h<40&&sat<0.65)continue; // ตัดสีผิวและพื้นไม้
-        let gap=AIM_TOL;
-        for(const [v] of HUES){const x=hueGap(h,v);if(x<gap){gap=x;hueMap[i]=v;}}
+        let g1=999,g2=999,v1=-1;
+        for(const [v] of HUES){const x=hueGap(h,v);if(x<g1){g2=g1;g1=x;v1=v;}else if(x<g2)g2=x;}
+        if(g1<AIM_TOL&&g2-g1>=AIM_MARGIN)hueMap[i]=v1; // สีก้ำกึ่งไม่นับ กันยิงผิดคน
       }
       const foeByHue={};
       for(const [id,p] of Object.entries(s.players)) if(id!==net.id&&isFoe(s,me,p)&&p.down<=0)foeByHue[p.hue]={id,name:p.name,hue:p.hue};
@@ -2454,20 +2466,28 @@ void main(){
       for(const o of seen) if(now-o.at<HOLD_MS&&foeByHue[o.hue]?.id===o.id&&!found.some(f=>f.id===o.id))found.push(o);
       return seen=found;
     }
-    // เป้าอยู่ในตัวคู่ต่อสู้ (เผื่อขอบให้) ถือว่าเล็งโดน
+    // เลือกคนที่เป้าทับตัวจริงก่อน ถ้าไม่ทับใครจึงเผื่อขอบให้เล็กน้อย
     function aimedPlayer(){
-      const now=performance.now(), cx=VW()/2, cy=VH()/2;
-      let hit=null, near=Infinity;
-      for(const t of scanFoes()){
-        const px=Math.max(22,t.w*0.3), py=Math.max(22,t.h*0.3);
-        if(cx<t.x-px||cx>t.x+t.w+px||cy<t.y-py||cy>t.y+t.h+py)continue;
-        const q=Math.hypot(cx-(t.x+t.w/2),cy-(t.y+t.h/2));
-        if(q<near){near=q;hit=t;}
+      const now=performance.now(), cx=VW()/2, cy=VH()/2, list=scanFoes();
+      const off=t=>Math.hypot(Math.max(t.x-cx,0,cx-t.x-t.w),Math.max(t.y-cy,0,cy-t.y-t.h));
+      const mid=t=>Math.hypot(cx-t.x-t.w/2,cy-t.y-t.h/2);
+      const near=list.filter(t=>now-t.at<150&&off(t)<=AIM_PAD).sort((a,b)=>off(a)-off(b)||mid(a)-mid(b));
+      if(near.length){
+        // สองคนอยู่ห่างเป้าเกือบเท่ากันและไม่ทับใคร ไม่ยิง กันโดนผิดคน
+        if(near[1]&&off(near[0])>0&&off(near[1])-off(near[0])<4){lock=null;return null;}
+        return lock={...near[0],at:now};
       }
-      if(hit)lock={...hit,at:now};
       if(!lock||now-lock.at>LOCK_MS)return null;
+      // จำเป้าเดิมได้เฉพาะเมื่อเป้าเล็งยังอยู่ตรงตำแหน่งเดิม
       const p=net.s&&net.s.players[lock.id];
-      return p&&p.down<=0?lock:null;
+      return p&&p.down<=0&&off(lock)<=AIM_PAD?lock:null;
+    }
+    function showDmg(text,color,low){
+      const e=document.createElement('div'); e.className='dmg-pop'; e.textContent=text;
+      e.style.cssText=`position:fixed;left:calc(50% + ${Math.round(Math.random()*60-30)}px);top:${low?68:36}%;transform:translate(-50%,-50%);z-index:23;pointer-events:none;font-size:${low?22:32}px;font-weight:900;color:${color};text-shadow:0 0 4px #000,0 2px 6px #000;white-space:nowrap;`;
+      $('lockTag').parentElement.appendChild(e);
+      if(e.animate)e.animate([{opacity:1,marginTop:'0px'},{opacity:1,marginTop:'-18px',offset:0.6},{opacity:0,marginTop:'-44px'}],{duration:900,fill:'forwards'});
+      setTimeout(()=>e.remove(),900);
     }
     const nameTags=new Map();
     function dropTag(id){const e=nameTags.get(id);e.box.remove();e.remove();nameTags.delete(id);}
@@ -2497,7 +2517,7 @@ void main(){
       const t=aimedPlayer(); if(!t)return false;
       const dmg=b.dmg*b.pellets;
       if(net.host)hostHit('host',t.id,dmg); else if(net.up&&net.up.open)net.up.send({t:'hit',target:t.id,dmg});
-      game.hitMarker=0.16; sfx.hit(); spawnSparks(VW()/2,VH()/2,'#F5C451',10); spawnFloat(VW()/2,VH()/2-22,`-${dmg} ${t.name}`,'#F5C451');
+      game.hitMarker=0.16; sfx.hit(); spawnSparks(VW()/2,VH()/2,'#F5C451',10); 
       return true;
     }
     function setMine(change){
