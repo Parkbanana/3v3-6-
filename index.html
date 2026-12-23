@@ -1,0 +1,2140 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>6 เทพพระบุตร - Thai-Mythic Sci-Fi AR Laser Tag</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Orbitron:wght@600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy: #0B1220;
+      --navy-card: rgba(11, 18, 32, 0.84);
+      --cyan: #22D3EE;
+      --gold: #F5C451;
+      --crimson: #FF3B5C;
+      --emerald: #10B981;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--navy);
+      color: var(--text);
+      font-family: 'Chakra Petch', system-ui, -apple-system, sans-serif;
+    }
+
+    .font-hud { font-family: 'Orbitron', 'Chakra Petch', sans-serif; }
+
+    /* Zero-Copy Hardware Camera Video Layer */
+    #arVideo {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: translateZ(0);
+      will-change: transform;
+      z-index: 0;
+      background: var(--navy);
+      display: none;
+    }
+    #arVideo.mirrored { transform: translateZ(0) scaleX(-1); }
+
+    /* Safe Non-Camera Fallback Backdrop */
+    #fallbackBackdrop {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Transparent WebGL 1.0 PBR-Lite 3D Canvas */
+    #glCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Ultra-Lightweight 2D Overlay Canvas */
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Edge Flashes (Zero Blur for 60 FPS) */
+    #hitVignette {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.14s ease-out;
+      background: radial-gradient(circle, transparent 40%, rgba(255, 59, 92, 0.72) 100%);
+    }
+    #empVignette {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease-out;
+      background: radial-gradient(circle, rgba(34, 211, 238, 0.42) 0%, rgba(34, 211, 238, 0.12) 65%, transparent 100%);
+    }
+
+    /* Minimal Thai-Mythic Sci-Fi Card & Chamfered Geometry */
+    .myth-card {
+      position: relative;
+      background: var(--navy-card);
+      border: 1px solid rgba(34, 211, 238, 0.34);
+      clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+      padding: 10px 12px;
+    }
+    .myth-card::before, .myth-card::after {
+      content: '';
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      pointer-events: none;
+    }
+    .myth-card::before {
+      top: 0; left: 0;
+      border-top: 2px solid var(--gold);
+      border-left: 2px solid var(--gold);
+    }
+    .myth-card::after {
+      bottom: 0; right: 0;
+      border-bottom: 2px solid var(--cyan);
+      border-right: 2px solid var(--cyan);
+    }
+
+    .skew-badge {
+      background: linear-gradient(180deg, rgba(11, 18, 32, 0.94), rgba(19, 32, 56, 0.9));
+      border-left: 3px solid var(--gold);
+      border-right: 3px solid var(--cyan);
+      border-top: 1px solid rgba(245, 196, 81, 0.55);
+      border-bottom: 1px solid rgba(34, 211, 238, 0.55);
+      transform: skewX(-15deg);
+      padding: 3px 18px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    }
+    .skew-badge > span {
+      display: inline-block;
+      transform: skewX(15deg);
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      background: rgba(15, 25, 44, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chip.on {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.2);
+      color: #fff;
+    }
+
+    .btn {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(20, 32, 56, 0.9);
+      color: var(--text);
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 8px 14px;
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+      cursor: pointer;
+      transition: transform 0.08s ease;
+    }
+    .btn:active { transform: scale(0.95); }
+    .btn-cyan {
+      background: linear-gradient(135deg, #0891b2, #22d3ee);
+      border-color: #a5f3fc;
+      color: #06101e;
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b, #f5c451 55%, #22d3ee);
+      border-color: #fef08a;
+      color: #08101e;
+      font-weight: 800;
+    }
+    .btn-crimson {
+      background: linear-gradient(135deg, #be123c, #ff3b5c);
+      border-color: #fda4af;
+      color: #fff;
+    }
+
+    @keyframes pulsePlay {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 196, 81, 0.55); transform: scale(1); }
+      50% { box-shadow: 0 0 22px 4px rgba(34, 211, 238, 0.45); transform: scale(1.02); }
+    }
+    .pulse-play { animation: pulsePlay 2.2s ease-in-out infinite; }
+
+    /* ========================================================
+       HUB LAYOUT (20% Top / 60% Center 3D Stage / 20% Bottom Nav)
+    ========================================================= */
+    #hubScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .hub-interactive { pointer-events: auto; }
+
+    #hubTopBar {
+      height: 14%;
+      min-height: 48px;
+      max-height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      background: linear-gradient(180deg, rgba(11, 18, 32, 0.96) 0%, rgba(11, 18, 32, 0.6) 100%);
+      border-bottom: 1px solid rgba(245, 196, 81, 0.28);
+    }
+
+    #hubTitleGlow {
+      font-size: clamp(16px, 2.8vw, 24px);
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: var(--gold);
+      text-shadow: 0 0 14px rgba(245, 196, 81, 0.5);
+    }
+
+    #hubMiddle {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      padding: 10px 14px;
+      overflow: hidden;
+    }
+
+    #hubBottomNav {
+      height: 15%;
+      min-height: 52px;
+      max-height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 10px;
+      background: linear-gradient(0deg, rgba(11, 18, 32, 0.96) 0%, rgba(11, 18, 32, 0.72) 100%);
+      border-top: 1px solid rgba(34, 211, 238, 0.28);
+    }
+
+    .nav-tab {
+      flex: 1;
+      max-width: 145px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: rgba(16, 26, 46, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nav-tab.active {
+      background: linear-gradient(135deg, rgba(245, 196, 81, 0.24), rgba(34, 211, 238, 0.18));
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    /* Overlay Panels for Secondary Tabs */
+    .tab-panel {
+      position: absolute;
+      inset: 0;
+      display: none;
+      padding: 10px 14px;
+      overflow-y: auto;
+    }
+    .tab-panel.active { display: flex; }
+
+    /* Elemental Floor Ring beneath 3D Gun Preview */
+    #stageRing {
+      position: fixed;
+      left: 50%;
+      top: 66%;
+      width: min(38vw, 340px);
+      height: min(11vw, 90px);
+      transform: translate(-50%, -50%) perspective(320px) rotateX(68deg);
+      border-radius: 999px;
+      border: 2.5px solid var(--cyan);
+      box-shadow: 0 0 28px rgba(34, 211, 238, 0.45), inset 0 0 24px rgba(245, 196, 81, 0.28);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* ========================================================
+       IN-GAME AR HUD (70% Clear Center, Thumb Edges)
+    ========================================================= */
+    #hudLayer {
+      position: fixed;
+      inset: 0;
+      z-index: 12;
+      pointer-events: none;
+      display: none;
+      will-change: transform;
+    }
+    .hud-interactive { pointer-events: auto; }
+
+    .hud-circle {
+      border-radius: 999px;
+      background: rgba(11, 18, 32, 0.8);
+      border: 2.5px solid rgba(255, 255, 255, 0.86);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.06s ease, border-color 0.1s ease, background 0.1s ease;
+    }
+    .hud-circle:active, .hud-circle.is-on {
+      transform: scale(0.92);
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.35);
+    }
+
+    #tagBtn {
+      width: 86px;
+      height: 86px;
+      border: 3px solid var(--gold);
+      background: radial-gradient(circle, rgba(34, 211, 238, 0.42) 0%, rgba(11, 18, 32, 0.86) 72%);
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.35);
+      font-size: 16px;
+      letter-spacing: 0.08em;
+    }
+    #tagBtn:active {
+      box-shadow: 0 0 28px rgba(245, 196, 81, 0.8);
+    }
+
+    #ammoSegments {
+      width: 14px;
+      height: 36vh;
+      max-height: 175px;
+      min-height: 96px;
+      background: rgba(11, 18, 32, 0.78);
+      border: 1.5px solid rgba(255, 255, 255, 0.82);
+      border-radius: 3px;
+      padding: 2px;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 2px;
+    }
+    .ammo-tick { flex: 1; background: var(--cyan); border-radius: 1px; }
+
+    /* Supply Drops Golden Spotlight Stage */
+    #dropStage {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background:
+        conic-gradient(from 180deg at 50% -10%, transparent 152deg, rgba(245, 196, 81, 0.24) 180deg, transparent 208deg),
+        radial-gradient(circle at 50% 48%, #2A1E08 0%, #0B1220 72%);
+      border: 1px solid rgba(245, 196, 81, 0.45);
+      clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+    }
+    @keyframes crateFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+    @keyframes crateShake {
+      0%, 100% { transform: translate(0,0) rotate(0); }
+      25% { transform: translate(-6px,2px) rotate(-3deg); }
+      50% { transform: translate(6px,-2px) rotate(3deg); }
+      75% { transform: translate(-4px,-2px) rotate(-2deg); }
+    }
+    .crate-float { animation: crateFloat 2.8s ease-in-out infinite; }
+    .crate-shake { animation: crateShake 0.14s linear infinite; }
+
+    /* Stat Bar */
+    .stat-track { height: 6px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; margin-top: 3px; }
+    .stat-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--gold)); }
+
+    /* Modals */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(6, 10, 18, 0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-card { width: 100%; max-width: 400px; text-align: center; }
+
+    /* Portrait Rotate Prompt (Non-blocking) */
+    #rotatePrompt {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      width: 92vw;
+      max-width: 400px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    @media (orientation: portrait) and (max-width: 767px) {
+      #rotatePrompt.show { display: flex; }
+    }
+
+    #toast {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      background: rgba(11, 18, 32, 0.96);
+      border: 1px solid var(--gold);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 16px;
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+      white-space: nowrap;
+    }
+
+    button { touch-action: manipulation; }
+    #tagBtn { touch-action: none; }
+    @media (max-height: 480px) {
+      #hubMiddle { padding: 6px 10px; }
+      .tab-panel { padding: 6px 10px; }
+      #hubMiddle .myth-card { padding: 6px 10px; }
+      #dropStage { overflow-y: auto; padding: 6px 10px; }
+      #crateWrap svg { width: 120px; height: 66px; }
+      #dropRarityTxt { font-size: 18px !important; }
+      #hpTrack { height: 70px !important; min-height: 0 !important; }
+      #dropPips { margin: 2px 0 4px !important; }
+      #tab-play > div, #tab-missions, #tab-rank { overflow-y: auto; }
+      #tab-missions, #tab-missions > div { align-self: stretch; }
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- Non-blocking Portrait Rotate Prompt -->
+  <div id="rotatePrompt" class="myth-card show">
+    <div style="display:flex;align-items:center;gap:8px;font-size:12px;text-align:left;">
+      <span style="font-size:20px;">📱</span>
+      <div>
+        <div style="font-weight:800;color:var(--gold);">แนะนำหมุนจอเป็นแนวนอน</div>
+        <div style="font-size:11px;color:var(--muted);">เพื่อมุมมอง AR VR 3D เต็มตา</div>
+      </div>
+    </div>
+    <button id="dismissRotateBtn" class="btn btn-cyan" style="padding:5px 10px;font-size:11px;">เล่นต่อ</button>
+  </div>
+
+  <div id="toast"></div>
+
+  <!-- Zero-Copy Hardware Camera Video -->
+  <video id="arVideo" playsinline webkit-playsinline muted autoplay></video>
+
+  <!-- Safe Fallback Backdrop -->
+  <svg id="fallbackBackdrop" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice"></svg>
+
+  <!-- Elemental Floor Ring beneath 3D Gun Preview -->
+  <div id="stageRing"></div>
+
+  <!-- Pure Inline WebGL 1.0 PBR-Lite 3D Canvas -->
+  <canvas id="glCanvas"></canvas>
+
+  <!-- Lightweight 2D FX / Reticle / AR Tracking Overlay -->
+  <canvas id="fxCanvas"></canvas>
+
+  <!-- Edge Flashes -->
+  <div id="hitVignette"></div>
+  <div id="empVignette"></div>
+  <div id="flashVeil" style="position:fixed;inset:0;z-index:11;background:#fff;opacity:0;pointer-events:none;transition:opacity 0.7s;"></div>
+  <div id="smokeVeil" style="position:fixed;inset:0;z-index:3;opacity:0;pointer-events:none;background:radial-gradient(circle at 25% 60%,rgba(215,220,228,.95),transparent 45%),radial-gradient(circle at 75% 45%,rgba(190,196,206,.95),transparent 50%),radial-gradient(circle at 50% 80%,rgba(230,232,236,.9),rgba(160,166,176,.45));"></div>
+  <div id="downScreen" class="hidden" style="position:fixed;inset:0;z-index:11;pointer-events:none;background:rgba(90,8,20,.62);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;">
+    <div style="font-size:20px;">คุณถูกแท็ก</div><div id="downCount" class="font-hud" style="font-size:54px;">3</div><div style="font-size:12px;">กำลังเกิดใหม่</div>
+  </div>
+
+  <!-- Pick Color Banner -->
+  <div id="pickBanner" class="hidden" style="position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:22;background:var(--gold);color:#08101e;padding:5px 14px;font-size:12px;font-weight:800;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);display:flex;align-items:center;gap:8px;">
+    <span>🎨 แตะที่เสื้อเพื่อนในกล้องเพื่อดูดสี</span>
+    <button id="cancelPickBtn" style="background:#0b1220;color:#fff;border:none;padding:2px 8px;font-size:10px;font-weight:700;cursor:pointer;">ยกเลิก</button>
+  </div>
+
+  <!-- Wave / Mode Banner -->
+  <div id="waveBanner" style="position:fixed;top:30%;left:50%;transform:translate(-50%,-50%);z-index:18;pointer-events:none;opacity:0;transition:opacity 0.22s ease;text-align:center;">
+    <div class="skew-badge" style="padding:8px 30px;display:inline-block;">
+      <span id="waveBannerTitle" class="font-hud" style="font-size:26px;color:var(--gold);">WAVE 1</span>
+    </div>
+    <div id="waveBannerSub" style="margin-top:8px;background:rgba(11,18,32,0.9);border:1px solid var(--cyan);color:#fff;font-size:12px;font-weight:700;padding:4px 14px;display:inline-block;">หมุนมือถือ 360° เพื่อกำจัดโดรน</div>
+  </div>
+
+  <!-- ========================================================
+       MAIN HUB (20% Top / 60% Center 3D Stage / 20% Bottom Nav)
+  ========================================================= -->
+  <div id="hubScreen">
+    <!-- Top Bar -->
+    <header id="hubTopBar" class="hub-interactive">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="chip" style="cursor:default;border-color:rgba(245,196,81,0.5);">
+          <span>👤</span>
+          <span class="font-hud" style="color:var(--gold);">Lv.<span id="topLv">12</span></span>
+          <span style="color:var(--muted);font-size:10px;">ผู้พิทักษ์</span>
+        </div>
+      </div>
+
+      <div id="hubTitleGlow">⚡ 6 เทพพระบุตร</div>
+
+      <div style="display:flex;align-items:center;gap:6px;">
+        <div class="chip" style="cursor:default;"><span style="color:var(--cyan);">●</span> <span class="font-hud" id="topCoins">1,250</span></div>
+        <div class="chip" style="cursor:default;"><span>💎</span> <span class="font-hud" id="topGems">340</span></div>
+        <button id="openSettingsBtn" class="chip" title="ตั้งค่า">⚙️</button>
+      </div>
+    </header>
+
+    <!-- Middle 60% Stage -->
+    <main id="hubMiddle">
+      <!-- TAB: PLAY -->
+      <section id="tab-play" class="tab-panel active" style="justify-content:space-between;align-items:stretch;pointer-events:none;">
+        <!-- Left Floating Column -->
+        <div class="hub-interactive" style="width:230px;max-width:30vw;display:flex;flex-direction:column;justify-content:space-between;">
+          <div class="myth-card">
+            <div style="font-size:11px;font-weight:800;color:var(--gold);margin-bottom:5px;">ภารกิจวันนี้</div>
+            <div id="quickMissions" style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#e2e8f0;"></div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <button id="hubCamToggle" class="chip on">📷 กล้อง AR : <span id="hubCamState">เปิด</span></button>
+            <button id="hubAiBtn" class="chip">🎨 AR AI</button>
+          </div>
+        </div>
+
+        <!-- Center Hint -->
+        <div style="align-self:flex-end;margin-bottom:14px;font-size:10px;color:rgba(248,250,252,0.7);text-align:center;letter-spacing:0.06em;">
+          ลากเพื่อหมุนดู <b id="stageGunName" style="color:var(--gold);">ศรอัสนี</b> 360°
+        </div>
+
+        <!-- Right Floating Column -->
+        <div class="hub-interactive" style="width:225px;max-width:30vw;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;">
+          <div class="myth-card" style="width:100%;">
+            <div style="font-size:11px;font-weight:800;color:var(--cyan);margin-bottom:6px;">เลือกโหมดเล่น</div>
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <button class="chip mode-pick on" data-mode="wave" style="width:100%;justify-content:space-between;"><span>▸ AR WAVE</span><span style="font-size:9px;color:var(--gold);">SOLO</span></button>
+              <button class="chip mode-pick" data-mode="party" style="width:100%;justify-content:space-between;"><span>▸ TEAM 3v3</span><span style="font-size:9px;color:var(--cyan);">BOTS</span></button>
+              <button class="chip mode-pick" data-mode="blitz" style="width:100%;justify-content:space-between;"><span>▸ BLITZ 60s</span><span style="font-size:9px;color:var(--emerald);">FAST</span></button>
+            </div>
+          </div>
+
+          <button id="bigPlayBtn" class="btn btn-gold pulse-play" style="width:100%;font-size:15px;padding:12px 16px;">▶ เริ่มเล่นเลย</button>
+        </div>
+      </section>
+
+      <!-- TAB: BLASTERS ARMORY (คลัง 6 เทพ) -->
+      <section id="tab-blasters" class="tab-panel" style="gap:10px;align-items:stretch;pointer-events:none;">
+        <!-- Left 30%: 6 Weapons List -->
+        <div id="blasterList" class="hub-interactive myth-card" style="width:30%;min-width:175px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;"></div>
+
+        <!-- Center 45%: Clear area for live WebGL 3D weapon preview -->
+        <div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;">
+          <span class="chip" style="cursor:default;pointer-events:none;font-size:10px;color:var(--cyan);">ลากเมาส์/นิ้วเพื่อหมุนโมเดล 3D 360°</span>
+        </div>
+
+        <!-- Right 25%: Stat Bars + Skins + Upgrade/Equip -->
+        <div class="hub-interactive myth-card" style="width:27%;min-width:185px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;overflow-y:auto;">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span id="armName" style="font-size:15px;font-weight:800;color:var(--gold);">ศรอัสนี</span>
+              <span id="armRarity" class="font-hud" style="font-size:9px;padding:2px 6px;border:1px solid var(--cyan);color:var(--cyan);">COMMON</span>
+            </div>
+            <div id="armDesc" style="font-size:10px;color:var(--muted);margin-top:2px;"></div>
+            <div id="armStats" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;"></div>
+            <div id="armAttach"></div>
+            <div style="margin-top:8px;">
+              <div style="font-size:10px;color:var(--muted);margin-bottom:4px;">สกิน (Skins)</div>
+              <div id="armSkins" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:5px;">
+            <button id="armUpgradeBtn" class="btn btn-gold" style="width:100%;">อัปเกรด</button>
+            <button id="armEquipBtn" class="btn btn-cyan" style="width:100%;">ติดตั้ง (EQUIP)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: SUPPLY DROP -->
+      <section id="tab-drops" class="tab-panel hub-interactive" style="padding:6px 14px;">
+        <div id="dropStage">
+          <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
+            <button id="dropBackBtn" class="chip">&lt; SUPPLY DROPS</button>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button id="skipDropBtn" class="chip">SKIP</button>
+              <div class="chip" style="cursor:default;"><span style="color:var(--cyan);">●</span> <span class="font-hud" id="dropCoins">1,250</span></div>
+            </div>
+          </div>
+
+          <div style="text-align:center;">
+            <div id="dropRarityTxt" class="font-hud" style="font-size:28px;font-weight:900;color:var(--gold);letter-spacing:0.14em;text-shadow:0 0 18px rgba(245,196,81,0.55);">LEGENDARY</div>
+            <div id="dropPips" style="display:flex;justify-content:center;gap:9px;margin:6px 0 10px;"></div>
+            <div id="crateWrap" class="crate-float" style="cursor:pointer;">
+              <svg viewBox="0 0 220 120" width="175" height="96">
+                <ellipse cx="110" cy="105" rx="82" ry="11" fill="rgba(11,18,32,0.85)" stroke="#22D3EE" stroke-width="2"/>
+                <rect x="44" y="38" width="132" height="60" rx="8" fill="#162238" stroke="#F5C451" stroke-width="3"/>
+                <rect x="44" y="56" width="132" height="10" fill="#F5C451"/>
+                <path d="M38 40 L60 18 L160 18 L182 40 Z" fill="#1E2F4D" stroke="#22D3EE" stroke-width="2.5"/>
+                <polygon points="110,51 119,61 110,71 101,61" fill="#22D3EE"/>
+              </svg>
+            </div>
+            <div id="dropRewardBox" class="hidden myth-card" style="margin-top:6px;display:inline-block;padding:6px 18px;">
+              <div id="dropRewardTier" class="font-hud" style="font-size:10px;color:var(--gold);">LEGENDARY</div>
+              <div id="dropRewardName" style="font-size:15px;font-weight:800;color:#fff;">+600 เหรียญ</div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+            <button id="oddsBtn" class="chip">Odds (โอกาสสุ่ม)</button>
+            <button id="openDropFreeBtn" class="btn btn-cyan">เปิดฟรี (<span id="dropTokens">2</span>)</button>
+            <button id="openDropGoldBtn" class="btn btn-gold">เปิดกล่อง (340 L)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: MISSIONS -->
+      <section id="tab-missions" class="tab-panel hub-interactive" style="align-items:flex-start;justify-content:center;">
+        <div class="myth-card" style="width:100%;max-width:680px;">
+          <div style="font-size:15px;font-weight:800;color:var(--gold);margin-bottom:8px;">📜 ภารกิจประจำวัน</div>
+          <div id="missionList" style="display:flex;flex-direction:column;gap:7px;"></div>
+        </div>
+      </section>
+
+      <!-- TAB: LEADERBOARD -->
+      <section id="tab-rank" class="tab-panel hub-interactive" style="gap:10px;align-items:flex-start;justify-content:center;">
+        <div class="myth-card" style="flex:1;max-width:320px;">
+          <div style="font-size:14px;font-weight:800;color:var(--cyan);margin-bottom:8px;">📊 สถิติผู้เล่น</div>
+          <div id="statsGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"></div>
+        </div>
+        <div class="myth-card" style="flex:1;max-width:360px;">
+          <div style="font-size:14px;font-weight:800;color:var(--gold);margin-bottom:8px;">🏆 อันดับ (Leaderboard)</div>
+          <div id="lbList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Nav Bar (5 Tabs) -->
+    <nav id="hubBottomNav" class="hub-interactive">
+      <button class="nav-tab active" data-tab="play">🏠 <span>PLAY</span></button>
+      <button class="nav-tab" data-tab="blasters">🔫 <span>คลัง 6 เทพ</span></button>
+      <button class="nav-tab" data-tab="drops">🎁 <span>SUPPLY DROP</span></button>
+      <button class="nav-tab" data-tab="missions">📜 <span>ภารกิจ</span></button>
+      <button class="nav-tab" data-tab="rank">🏆 <span>อันดับ</span></button>
+    </nav>
+  </div>
+
+  <!-- ========================================================
+       IN-GAME AR HUD (70% Clear Center, Thumb Edges)
+  ========================================================= -->
+  <div id="hudLayer">
+    <!-- Top-Left: Pause || + FPS Badge -->
+    <div class="hud-interactive" style="position:fixed;top:10px;left:12px;display:flex;align-items:center;gap:6px;">
+      <button id="pauseBtn" class="hud-circle" style="width:38px;height:38px;border-width:2px;">
+        <span style="display:flex;gap:4px;">
+          <span style="width:3.5px;height:13px;background:#fff;"></span>
+          <span style="width:3.5px;height:13px;background:#fff;"></span>
+        </span>
+      </button>
+      <button id="hudFpsBtn" class="chip" style="padding:4px 10px;">
+        <span id="hudFpsVal" class="font-hud" style="color:var(--emerald);">60</span> FPS
+      </button>
+    </div>
+
+    <!-- Top-Center: 360° AR RADAR + Skewed WAVE Badge -->
+    <div style="position:fixed;top:8px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;">
+      <div style="position:relative;width:clamp(150px,24vw,240px);height:14px;background:rgba(11,18,32,0.84);border:1px solid rgba(34,211,238,0.45);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);overflow:hidden;">
+        <div style="position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:var(--cyan);"></div>
+        <div id="radarBlips" style="position:absolute;inset:0;"></div>
+      </div>
+      <div class="skew-badge" style="margin-top:5px;">
+        <span id="hudWaveText" class="font-hud" style="font-size:13px;color:var(--gold);">WAVE 1</span>
+      </div>
+    </div>
+
+    <!-- Top-Right: Flip Camera + AI Color Picker -->
+    <div class="hud-interactive" style="position:fixed;top:10px;right:12px;display:flex;align-items:center;gap:6px;">
+      <button id="hudFlipBtn" class="chip hidden">🔄 กล้อง</button>
+      <button id="hudAiPickBtn" class="chip hidden" style="border-color:var(--gold);color:var(--gold);">🎨 AI</button>
+    </div>
+
+    <!-- Left Edge (Survival Zone): Vertical HP Bar -->
+    <div style="position:fixed;left:14px;top:34%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;">
+      <div style="width:54px;height:6px;background:rgba(11,18,32,.8);border:1px solid #fff;margin-bottom:3px;"><div id="hudShieldBar" style="height:100%;width:100%;background:#60a5fa;"></div></div>
+      <div id="hudHpNum" class="font-hud" style="font-size:14px;font-weight:900;color:#fff;margin-bottom:4px;">170</div>
+      <div id="hpTrack" style="width:12px;height:36vh;max-height:175px;min-height:96px;background:rgba(11,18,32,0.78);border:1.5px solid rgba(255,255,255,0.85);border-radius:99px;padding:2px;display:flex;flex-direction:column;justify-content:flex-end;">
+        <div id="hudHpBar" style="width:100%;height:100%;border-radius:99px;background:linear-gradient(0deg,var(--cyan),#fff);"></div>
+      </div>
+    </div>
+
+    <!-- Bottom-Left: EMP Grenade (2) + AIM Button -->
+    <div class="hud-interactive" style="position:fixed;left:22px;bottom:14px;display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <button id="empBtn" class="hud-circle" style="position:relative;width:52px;height:52px;border-width:2px;">
+        <span style="font-size:20px;">💣</span>
+        <span id="hudEmpBadge" class="font-hud" style="position:absolute;top:-4px;right:-4px;width:20px;height:20px;border-radius:99px;background:var(--gold);color:#08101e;font-size:11px;display:flex;align-items:center;justify-content:center;">2</span>
+      </button>
+      <div style="display:flex;gap:6px;">
+        <button id="flashBtn" class="hud-circle" style="position:relative;width:42px;height:42px;border-width:2px;">✨<span id="flashBadge" class="font-hud" style="position:absolute;top:-5px;right:-5px;font-size:10px;color:var(--gold);">2</span></button>
+        <button id="smokeBtn" class="hud-circle" style="position:relative;width:42px;height:42px;border-width:2px;">💨<span id="smokeBadge" class="font-hud" style="position:absolute;top:-5px;right:-5px;font-size:10px;color:var(--gold);">1</span></button>
+      </div>
+      <button id="aimBtn" class="hud-circle font-hud" style="width:70px;height:70px;font-size:12px;">AIM</button>
+    </div>
+
+    <!-- Right Edge (Offense Zone): Vertical Segmented Ammo Bar -->
+    <div style="position:fixed;right:14px;top:46%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;">
+      <div class="font-hud" style="font-size:12px;font-weight:700;margin-bottom:4px;">
+        <span id="hudAmmoCur" style="color:var(--cyan);">21</span><span style="opacity:0.7;font-size:10px;">/<span id="hudAmmoMax">21</span></span>
+      </div>
+      <div id="ammoSegments"></div>
+    </div>
+
+    <!-- Bottom-Right: ⚡ x3 + Reload + Large TAG Button -->
+    <div class="hud-interactive" style="position:fixed;right:22px;bottom:14px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button id="boostBtn" class="chip font-hud" style="border-color:var(--gold);color:var(--gold);">⚡ x3</button>
+        <button id="reloadBtn" class="hud-circle" style="width:46px;height:46px;border-width:2px;font-size:20px;">↻</button>
+      </div>
+      <button id="tagBtn" class="hud-circle font-hud">TAG</button>
+    </div>
+
+    <div id="reloadPill" class="hidden" style="position:fixed;bottom:86px;left:50%;transform:translateX(-50%);background:rgba(11,18,32,0.92);border:1px solid var(--cyan);color:var(--cyan);padding:4px 14px;font-size:12px;font-weight:700;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);">กำลังรีโหลด...</div>
+  </div>
+
+  <!-- MODALS -->
+  <div id="settingsModal" class="modal-bg">
+    <div class="myth-card modal-card">
+      <div style="font-size:16px;font-weight:800;color:var(--gold);margin-bottom:10px;">⚙️ ตั้งค่าระบบ</div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">คุณภาพกราฟิก (เพื่อรักษา 60 FPS)</div>
+      <div style="display:flex;justify-content:center;gap:6px;margin-bottom:12px;">
+        <button class="chip qual-chip" data-q="auto">Auto</button>
+        <button class="chip qual-chip" data-q="smooth">ลื่นพิเศษ</button>
+        <button class="chip qual-chip" data-q="realistic">VR สมจริง</button>
+      </div>
+      <div style="display:flex;justify-content:center;gap:6px;margin-bottom:12px;">
+        <button id="setSoundBtn" class="chip on">🔊 เสียง: เปิด</button>
+        <button id="setFlipBtn" class="chip">🔄 สลับกล้อง</button>
+      </div>
+      <button id="closeSettingsBtn" class="btn btn-cyan" style="width:100%;">ปิด</button>
+    </div>
+  </div>
+
+  <div id="aiModal" class="modal-bg">
+    <div class="myth-card modal-card">
+      <div style="font-size:16px;font-weight:800;color:var(--cyan);margin-bottom:10px;">🎨 ตั้งค่า AR AI Tracking</div>
+      <div style="display:flex;justify-content:center;gap:6px;margin-bottom:10px;">
+        <button id="aiMotionBtn" class="chip on">จับความเคลื่อนไหว</button>
+        <button id="aiColorBtn" class="chip">จับสีเสื้อ (HSV)</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:12px;">
+        <button class="chip preset-btn" data-h="0" data-n="แดง" style="border-color:#ef4444;">แดง</button>
+        <button class="chip preset-btn" data-h="218" data-n="น้ำเงิน" style="border-color:#3b82f6;">น้ำเงิน</button>
+        <button class="chip preset-btn" data-h="135" data-n="เขียว" style="border-color:#10b981;">เขียว</button>
+        <button class="chip preset-btn" data-h="50" data-n="เหลือง" style="border-color:#eab308;">เหลือง</button>
+      </div>
+      <button id="closeAiBtn" class="btn btn-cyan" style="width:100%;">บันทึก</button>
+    </div>
+  </div>
+
+  <div id="oddsModal" class="modal-bg">
+    <div class="myth-card modal-card">
+      <div style="font-size:16px;font-weight:800;color:var(--gold);margin-bottom:10px;">อัตราโอกาสสุ่ม (Odds)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;font-size:12px;">
+        <div class="myth-card">COMMON<div class="font-hud" style="font-size:18px;">55%</div></div>
+        <div class="myth-card" style="border-color:var(--cyan);"><span style="color:var(--cyan);">RARE</span><div class="font-hud" style="font-size:18px;">28%</div></div>
+        <div class="myth-card" style="border-color:#c084fc;"><span style="color:#c084fc;">EPIC</span><div class="font-hud" style="font-size:18px;">12%</div></div>
+        <div class="myth-card" style="border-color:var(--gold);"><span style="color:var(--gold);">LEGENDARY</span><div class="font-hud" style="font-size:18px;">5%</div></div>
+      </div>
+      <button id="closeOddsBtn" class="btn btn-cyan" style="width:100%;">ปิด</button>
+    </div>
+  </div>
+
+  <div id="pauseModal" class="modal-bg">
+    <div class="myth-card modal-card">
+      <div class="font-hud" style="font-size:20px;color:var(--gold);margin-bottom:12px;">PAUSED</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="resumeBtn" class="btn btn-cyan">เล่นต่อ</button>
+        <button id="restartBtn" class="btn">เริ่มรอบใหม่</button>
+        <button id="quitHubBtn" class="btn btn-crimson">กลับหน้าหลัก</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="summaryModal" class="modal-bg">
+    <div class="myth-card modal-card">
+      <div style="font-size:11px;color:var(--cyan);">6 เทพพระบุตร</div>
+      <div id="sumTitle" class="font-hud" style="font-size:22px;color:var(--gold);margin:4px 0 12px;">WAVE CLEAR</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px;">
+        <div class="myth-card" style="padding:8px;"><div style="font-size:10px;color:var(--muted);">คะแนน</div><div id="sumScore" class="font-hud" style="font-size:15px;color:var(--gold);">0</div></div>
+        <div class="myth-card" style="padding:8px;"><div style="font-size:10px;color:var(--muted);">แม่นยำ</div><div id="sumAcc" class="font-hud" style="font-size:15px;color:var(--cyan);">0%</div></div>
+        <div class="myth-card" style="padding:8px;"><div style="font-size:10px;color:var(--muted);">รางวัล</div><div id="sumReward" class="font-hud" style="font-size:15px;color:var(--emerald);">+0</div></div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button id="sumAgainBtn" class="btn btn-cyan" style="flex:1;">เล่นอีกครั้ง</button>
+        <button id="sumDropBtn" class="btn btn-gold" style="flex:1;">เปิดกล่อง</button>
+        <button id="sumHubBtn" class="btn" style="flex:1;">เมนู</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* ========================================================
+       1. DATA & LOCALSTORAGE SAVE
+    ========================================================= */
+    const SAVE_KEY = 'six_deities_mythic_v4';
+    const SKINS = {
+      default: { name: 'Cobalt Myth',  p: [0.09, 0.45, 0.90], s: [0.95, 0.97, 0.99], g: [0.13, 0.83, 0.93], hex: '#22D3EE' },
+      gold:    { name: 'Royal Gold',   p: [0.85, 0.52, 0.08], s: [0.99, 0.94, 0.78], g: [0.96, 0.77, 0.32], hex: '#F5C451' },
+      naga:    { name: 'Emerald Naga', p: [0.04, 0.58, 0.42], s: [0.84, 0.98, 0.92], g: [0.06, 0.73, 0.51], hex: '#10B981' },
+      crimson: { name: 'Crimson Ash',  p: [0.68, 0.12, 0.25], s: [0.94, 0.88, 0.90], g: [1.00, 0.23, 0.36], hex: '#FF3B5C' }
+    };
+
+    const BLASTERS = [
+      { id: 'indra',  icon: '⚡', name: 'ศรอัสนี',    rarity: 'COMMON',    desc: 'ไรเฟิลเลเซอร์สมดุล ศูนย์โฮโลแกรมจุดแดง', dmg: 26, rof: 155, mag: 21, reload: 1.05, range: 78, mob: 82, cost: 0,    pellets: 1, style: 0 },
+      { id: 'vayu',   icon: '🌀', name: 'จักราวายุ',   rarity: 'RARE',      desc: 'ปืนกลเบาลำกล้องคู่ ยิงรัวคล่องตัวสูง',   dmg: 18, rof: 88,  mag: 32, reload: 0.95, range: 64, mob: 96, cost: 450,  pellets: 1, style: 1 },
+      { id: 'surya',  icon: '☀️', name: 'ธนูสุริยะ',   rarity: 'EPIC',      desc: 'เรลกันสไนเปอร์ลำกล้องยาว แรงสูงมาก',     dmg: 74, rof: 440, mag: 8,  reload: 1.35, range: 98, mob: 60, cost: 850,  pellets: 1, style: 2 },
+      { id: 'naga',   icon: '🐉', name: 'หอกนาคา',    rarity: 'EPIC',      desc: 'คาร์ไบน์พลังงานสมดุล ระยะกลางแม่นยำ',    dmg: 34, rof: 185, mag: 24, reload: 1.10, range: 84, mob: 78, cost: 950,  pellets: 1, style: 4 },
+      { id: 'kala',   icon: '🗡️', name: 'กริชทมิฬ',    rarity: 'RARE',      desc: 'ช็อตกันพลาสมา 3 ลำแสง ประชิดรุนแรง',     dmg: 20, rof: 330, mag: 10, reload: 1.20, range: 48, mob: 88, cost: 650,  pellets: 3, style: 3 },
+      { id: 'shiva',  icon: '🔱', name: 'ตรีศูลเทพ',   rarity: 'LEGENDARY', desc: 'ปืนใหญ่ 3 ลำกล้องในตำนาน ทะลุโล่ไว',     dmg: 58, rof: 220, mag: 18, reload: 1.15, range: 90, mob: 72, cost: 2200, pellets: 1, style: 5 }
+    ];
+
+    const DEFAULT_SAVE = {
+      coins: 1250, gems: 340, tokens: 2, level: 12,
+      equipped: 'indra', unlocked: ['indra', 'vayu'],
+      levels: { indra: 2, vayu: 1, surya: 1, naga: 1, kala: 1, shiva: 1 },
+      skins: ['default', 'gold'], skin: 'default',
+      camEnabled: true, quality: 'auto', sound: true,
+      motionOn: false, colorOn: false, targetH: 0, targetName: 'แดง',
+      bestWave: 1, bestScore: 0, tags: 0, shots: 0, hits: 0,
+      missions: [
+        { id: 'm1', text: 'ยิงโดน 20 ครั้ง', goal: 20, cur: 0, reward: 160, claimed: false },
+        { id: 'm2', text: 'ชนะ 1 รอบ (Wave 3+)', goal: 1, cur: 0, reward: 220, claimed: false },
+        { id: 'm3', text: 'เปิด Supply Drop 1 ครั้ง', goal: 1, cur: 0, reward: 180, claimed: false }
+      ]
+    };
+
+    function today() { return new Date().toDateString(); }
+    function loadSave() {
+      const d = JSON.parse(JSON.stringify(DEFAULT_SAVE));
+      let out = d;
+      try {
+        const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+        if (raw && typeof raw === 'object') {
+          out = Object.assign(JSON.parse(JSON.stringify(d)), raw);
+          ['unlocked', 'skins', 'missions'].forEach(k => { if (!Array.isArray(out[k])) out[k] = d[k]; });
+          out.levels = Object.assign({}, d.levels, raw.levels);
+        }
+      } catch (e) {}
+      return out;
+    }
+    function resetDailyMissions() {
+      if (save.missionDay === today()) return;
+      if (save.missionDay) save.missions = JSON.parse(JSON.stringify(DEFAULT_SAVE.missions));
+      save.missionDay = today();
+    }
+    let save = loadSave();
+    resetDailyMissions();
+    if (!save.v2) { save.v2 = true; save.motionOn = false; }
+    function persist() {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+      refreshTopBar();
+    }
+
+    const $ = id => document.getElementById(id);
+    let toastT = null;
+    function toast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.style.opacity = '1';
+      clearTimeout(toastT);
+      toastT = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+    }
+
+    /* ========================================================
+       2. WEB AUDIO API SYNTH
+    ========================================================= */
+    let actx = null;
+    function unlockAudio() {
+      if (!actx) {
+        const C = window.AudioContext || window.webkitAudioContext;
+        if (C) actx = new C();
+      }
+      if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+    }
+    function tone(type, f1, f2, dur, vol = 0.1) {
+      if (!save.sound || !actx) return;
+      const now = actx.currentTime;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, now);
+      o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(now); o.stop(now + dur + 0.02);
+    }
+    const sfx = {
+      fire: id => id === 'surya' || id === 'shiva' ? tone('sawtooth', 980, 68, 0.2, 0.14) : tone('sawtooth', 760, 140, 0.1, 0.1),
+      hit: () => tone('sine', 1240, 680, 0.06, 0.09),
+      crit: () => { tone('sine', 1620, 980, 0.08, 0.12); tone('triangle', 2200, 1520, 0.07, 0.07); },
+      kill: () => { tone('sawtooth', 180, 48, 0.22, 0.14); tone('triangle', 520, 1080, 0.14, 0.09); },
+      reload: () => tone('triangle', 280, 640, 0.16, 0.09),
+      emp: () => tone('sawtooth', 260, 36, 0.4, 0.18),
+      wave: () => tone('sine', 520, 1040, 0.22, 0.11),
+      legend: () => { tone('sine', 523, 1046, 0.3, 0.14); setTimeout(() => tone('sine', 659, 1318, 0.36, 0.14), 140); }
+    };
+
+    /* ========================================================
+       3. FALLBACK ARENA BACKDROP + ZERO-COPY CAMERA + 10Hz CV
+    ========================================================= */
+    $('fallbackBackdrop').innerHTML = `
+      <defs>
+        <radialGradient id="bgRad" cx="50%" cy="48%" r="72%">
+          <stop offset="0%" stop-color="#14233d"/>
+          <stop offset="100%" stop-color="#0B1220"/>
+        </radialGradient>
+      </defs>
+      <rect width="1280" height="720" fill="url(#bgRad)"/>
+      <g stroke="#22D3EE" stroke-opacity="0.14" stroke-width="1.5">
+        <line x1="640" y1="360" x2="0" y2="720"/>
+        <line x1="640" y1="360" x2="320" y2="720"/>
+        <line x1="640" y1="360" x2="960" y2="720"/>
+        <line x1="640" y1="360" x2="1280" y2="720"/>
+        <line x1="0" y1="500" x2="1280" y2="500"/>
+        <line x1="0" y1="590" x2="1280" y2="590"/>
+      </g>
+    `;
+
+    const arVideo = $('arVideo');
+    const cvCanvas = document.createElement('canvas');
+    cvCanvas.width = 96; cvCanvas.height = 54;
+    const cvCtx = cvCanvas.getContext('2d', { willReadFrequently: true });
+    const cam = { stream: null, live: false, facing: 'environment' };
+    const cv = { prevLuma: null, timer: 0, ambient: [0.95, 0.96, 0.98], targets: [] };
+
+    let camSeq = 0;
+    async function startCamera(facing = cam.facing) {
+      cam.facing = facing;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        stopCamera();
+        toast('เบราว์เซอร์ไม่รองรับกล้อง — ใช้สนามไซไฟจำลอง');
+        return false;
+      }
+      stopCamera();
+      const seq = camSeq;
+      const tries = [
+        { video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+        { video: { facingMode: facing }, audio: false },
+        { video: true, audio: false }
+      ];
+      for (const c of tries) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia(c);
+          if (seq !== camSeq) { stream.getTracks().forEach(t => t.stop()); return false; }
+          cam.stream = stream;
+          arVideo.srcObject = stream;
+          arVideo.classList.toggle('mirrored', facing === 'user');
+          arVideo.style.display = 'block';
+          await arVideo.play().catch(() => {});
+          cam.live = true;
+          $('fallbackBackdrop').style.display = 'none';
+          syncCamButtons();
+          return true;
+        } catch (e) { if (seq !== camSeq) return false; }
+      }
+      stopCamera();
+      toast(window.isSecureContext?'เปิดกล้องไม่ได้ — กรุณาอนุญาตกล้องในเบราว์เซอร์':'กล้องใช้ได้เฉพาะเมื่อเปิดเกมผ่าน https');
+      return false;
+    }
+
+    function stopCamera() {
+      camSeq++; cv.targets = []; cv.prevLuma = null;
+      if (cam.stream) { cam.stream.getTracks().forEach(t => t.stop()); cam.stream = null; }
+      arVideo.srcObject = null;
+      arVideo.style.display = 'none';
+      cam.live = false;
+      $('fallbackBackdrop').style.display = 'block';
+      syncCamButtons();
+    }
+
+    function syncCamButtons() {
+      $('hudFlipBtn').classList.toggle('hidden', !cam.live);
+      $('hudAiPickBtn').classList.toggle('hidden', !cam.live);
+    }
+
+    function rgbToHsv(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+      let h = 0;
+      if (d !== 0) {
+        if (mx === r) h = ((g - b) / d) % 6;
+        else if (mx === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h *= 60; if (h < 0) h += 360;
+      }
+      return [h, mx === 0 ? 0 : d / mx, mx];
+    }
+
+    function videoRect() {
+      const sw = window.innerWidth, sh = window.innerHeight;
+      const vw = arVideo.videoWidth || sw, vh = arVideo.videoHeight || sh;
+      const k = Math.max(sw / vw, sh / vh);
+      return { x: (sw - vw * k) / 2, y: (sh - vh * k) / 2, w: vw * k, h: vh * k, mirror: arVideo.classList.contains('mirrored') };
+    }
+    function toScreenBox(x0, y0, x1, y1, W, H) {
+      const r = videoRect();
+      const w = Math.max(64, ((x1 - x0 + 2) / W) * r.w), h = Math.max(76, ((y1 - y0 + 2) / H) * r.h);
+      let x = r.x + (x0 / W) * r.w;
+      if (r.mirror) x = window.innerWidth - x - w;
+      return { x, y: r.y + (y0 / H) * r.h, w, h };
+    }
+
+    function runCVTick() {
+      if (!cam.live || arVideo.readyState < 2) return;
+      const W = 96, H = 54;
+      cvCtx.drawImage(arVideo, 0, 0, W, H);
+      const data = cvCtx.getImageData(0, 0, W, H).data;
+      let sr = 0, sg = 0, sb = 0, cnt = 0;
+      const luma = new Uint8Array(W * H);
+      for (let i = 0; i < W * H; i++) {
+        const k = i * 4;
+        luma[i] = (data[k] * 77 + data[k + 1] * 150 + data[k + 2] * 29) >> 8;
+        if ((i & 7) === 0) { sr += data[k]; sg += data[k + 1]; sb += data[k + 2]; cnt++; }
+      }
+      if (cnt > 0) {
+        cv.ambient[0] = 0.52 + (sr / cnt / 255) * 0.58;
+        cv.ambient[1] = 0.52 + (sg / cnt / 255) * 0.58;
+        cv.ambient[2] = 0.52 + (sb / cnt / 255) * 0.58;
+      }
+      let mx0 = W, my0 = H, mx1 = 0, my1 = 0, mHits = 0;
+      let cx0 = W, cy0 = H, cx1 = 0, cy1 = 0, cHits = 0;
+      if (cv.prevLuma) {
+        for (let y = 2; y < H - 2; y += 2) {
+          for (let x = 2; x < W - 2; x += 2) {
+            const idx = y * W + x;
+            if (save.motionOn && Math.abs(luma[idx] - cv.prevLuma[idx]) > 34) {
+              mHits++;
+              if (x < mx0) mx0 = x; if (x > mx1) mx1 = x;
+              if (y < my0) my0 = y; if (y > my1) my1 = y;
+            }
+            if (save.colorOn) {
+              const k = idx * 4;
+              const hsv = rgbToHsv(data[k], data[k + 1], data[k + 2]);
+              const dh = Math.min(Math.abs(hsv[0] - save.targetH), 360 - Math.abs(hsv[0] - save.targetH));
+              if (hsv[1] > 0.36 && hsv[2] > 0.24 && dh < 26) {
+                cHits++;
+                if (x < cx0) cx0 = x; if (x > cx1) cx1 = x;
+                if (y < cy0) cy0 = y; if (y > cy1) cy1 = y;
+              }
+            }
+          }
+        }
+      }
+      cv.prevLuma = luma;
+      const list = [];
+      if (cHits >= 6) {
+        const box = toScreenBox(cx0, cy0, cx1, cy1, W, H);
+        list.push({ kind: 'color', ...box, dist: Math.max(1.8, Math.min(6.0, 260 / Math.max(60, box.h))) });
+      } else if (mHits >= 12) {
+        const box = toScreenBox(mx0, my0, mx1, my1, W, H);
+        list.push({ kind: 'motion', ...box, dist: Math.max(1.8, Math.min(6.0, 280 / Math.max(60, box.h))) });
+      }
+      cv.targets = list;
+    }
+
+    function pickShirtColor(clientX, clientY) {
+      if (!cam.live || arVideo.readyState < 2) return;
+      cvCtx.drawImage(arVideo, 0, 0, 96, 54);
+      const r = videoRect();
+      const px = r.mirror ? window.innerWidth - clientX : clientX;
+      const sx = Math.max(0, Math.min(95, Math.floor(((px - r.x) / r.w) * 96)));
+      const sy = Math.max(0, Math.min(53, Math.floor(((clientY - r.y) / r.h) * 54)));
+      const p = cvCtx.getImageData(sx, sy, 1, 1).data;
+      const hsv = rgbToHsv(p[0], p[1], p[2]);
+      save.targetH = Math.round(hsv[0]);
+      save.targetName = `Custom ${save.targetH}°`;
+      save.colorOn = true;
+      $('aiColorBtn').classList.add('on');
+      persist();
+      toast(`ล็อกสีเสื้อเป้าหมายสำเร็จ (Hue ${save.targetH}°)`);
+    }
+
+    /* ========================================================
+       4. PURE INLINE WEBGL 1.0 PBR-LITE 3D ENGINE
+    ========================================================= */
+    const glCanvas = $('glCanvas');
+    const fxCanvas = $('fxCanvas');
+    const fx = fxCanvas.getContext('2d');
+    const gl = glCanvas.getContext('webgl', { alpha: true, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance', premultipliedAlpha: true });
+
+    const m4I = o => { o.fill(0); o[0]=o[5]=o[10]=o[15]=1; return o; };
+    const m4P = (o, fovy, asp, n, f) => { const t=1/Math.tan(fovy/2), nf=1/(n-f); o.fill(0); o[0]=t/asp; o[5]=t; o[10]=(f+n)*nf; o[11]=-1; o[14]=2*f*n*nf; return o; };
+    const M_A=new Float32Array(16);
+    const m4Mul = (o, a, b) => {
+      M_A.set(a); // o อาจเป็น array เดียวกับ a
+      for (let i=0;i<4;i++){const b0=b[i*4],b1=b[i*4+1],b2=b[i*4+2],b3=b[i*4+3];
+        o[i*4]=M_A[0]*b0+M_A[4]*b1+M_A[8]*b2+M_A[12]*b3; o[i*4+1]=M_A[1]*b0+M_A[5]*b1+M_A[9]*b2+M_A[13]*b3;
+        o[i*4+2]=M_A[2]*b0+M_A[6]*b1+M_A[10]*b2+M_A[14]*b3; o[i*4+3]=M_A[3]*b0+M_A[7]*b1+M_A[11]*b2+M_A[15]*b3;
+      } return o;
+    };
+    const m4T = (o,x,y,z) => { m4I(o); o[12]=x; o[13]=y; o[14]=z; return o; };
+    const m4S = (o,x,y,z) => { m4I(o); o[0]=x; o[5]=y; o[10]=z; return o; };
+    const m4RX = (o,r) => { m4I(o); const c=Math.cos(r),s=Math.sin(r); o[5]=c;o[6]=s;o[9]=-s;o[10]=c; return o; };
+    const m4RY = (o,r) => { m4I(o); const c=Math.cos(r),s=Math.sin(r); o[0]=c;o[2]=-s;o[8]=s;o[10]=c; return o; };
+    const m4RZ = (o,r) => { m4I(o); const c=Math.cos(r),s=Math.sin(r); o[0]=c;o[1]=s;o[4]=-s;o[5]=c; return o; };
+
+    const M_PROJ=new Float32Array(16), M_ROOT=new Float32Array(16), M_PART=new Float32Array(16), M_T1=new Float32Array(16), M_T2=new Float32Array(16), M_MVP=new Float32Array(16);
+    function part(parent,tx,ty,tz,rx,ry,rz,sx,sy,sz){
+      m4T(M_T1,tx,ty,tz); m4Mul(M_PART,parent,M_T1);
+      if(ry){m4RY(M_T2,ry);m4Mul(M_PART,M_PART,M_T2);}
+      if(rx){m4RX(M_T2,rx);m4Mul(M_PART,M_PART,M_T2);}
+      if(rz){m4RZ(M_T2,rz);m4Mul(M_PART,M_PART,M_T2);}
+      m4S(M_T2,sx,sy,sz); m4Mul(M_PART,M_PART,M_T2); return M_PART;
+    }
+
+    let prog=null, loc={}, meshes={}, metalTex=null;
+    if (gl) {
+      const vsSrc = `attribute vec3 aPos; attribute vec3 aNorm; attribute vec2 aUv; uniform mat4 uMvp; uniform mat4 uModel; varying vec3 vNorm; varying vec3 vPos; varying vec2 vUv; void main(){ vec4 wp=uModel*vec4(aPos,1.0); vPos=wp.xyz; vec3 c0=uModel[0].xyz, c1=uModel[1].xyz, c2=uModel[2].xyz; vNorm=normalize(mat3(c0,c1,c2)*(aNorm/vec3(dot(c0,c0),dot(c1,c1),dot(c2,c2)))); vUv=aUv; gl_Position=uMvp*vec4(aPos,1.0); }`;
+      const fsSrc = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec3 vNorm; varying vec3 vPos; varying vec2 vUv;
+uniform vec3 uColor, uEmissive, uAmbient, uMuzzlePos, uMuzzleCol; uniform float uMetal, uRough, uAlpha, uMuzzleInt;
+vec3 light(vec3 N,vec3 V,vec3 L,vec3 c,vec3 base,vec3 F0){
+  vec3 H=normalize(L+V); float nl=max(dot(N,L),0.0), nh=max(dot(N,H),0.0), vh=max(dot(V,H),0.0);
+  float a=max(uRough*uRough,0.06), d=nh*nh*(a*a-1.0)+1.0;
+  float D=a*a/(3.14159*d*d); vec3 F=F0+(1.0-F0)*pow(1.0-vh,5.0);
+  return (base*(1.0-uMetal)+F*min(D*0.25,6.0))*c*nl;
+}
+void main(){
+  vec3 N=normalize(vNorm), V=normalize(-vPos); if(dot(N,V)<-0.2) N=-N;
+  vec3 base=pow(uColor,vec3(2.2)); vec3 F0=mix(vec3(0.04),base,uMetal);
+  vec3 col=light(N,V,normalize(vec3(-0.5,0.75,0.45)),vec3(2.6)*uAmbient,base,F0)
+          +light(N,V,normalize(vec3(0.8,0.15,-0.5)),vec3(0.7,0.95,1.3),base,F0);
+  vec3 R=reflect(-V,N);
+  vec3 env=mix(vec3(0.05,0.045,0.04),vec3(0.55,0.68,0.9),smoothstep(-0.4,0.6,R.y));
+  env+=vec3(1.6)*smoothstep(0.82,0.97,dot(R,normalize(vec3(-0.6,0.6,0.5))))+vec3(0.7)*smoothstep(0.06,0.0,abs(R.y-0.12));
+  float fr=pow(1.0-max(dot(N,V),0.0),5.0);
+  col+=env*uAmbient*(F0+(1.0-F0)*fr*0.7)*(1.0-uRough*0.65);
+  col+=base*(1.0-uMetal)*uAmbient*mix(0.2,0.55,N.y*0.5+0.5);
+  vec3 tm=uMuzzlePos-vPos; col+=(base+0.15)*uMuzzleCol*max(dot(N,normalize(tm)),0.0)*(uMuzzleInt*0.25/(dot(tm,tm)+0.08));
+  col=clamp((col*(2.51*col+0.03))/(col*(2.43*col+0.59)+0.14),0.0,1.0);
+  col=pow(col,vec3(1.0/2.2))+uEmissive;
+  gl_FragColor=vec4(col*uAlpha,uAlpha);
+}`;
+      const cmp=(t,s)=>{const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);return gl.getShaderParameter(sh,gl.COMPILE_STATUS)?sh:null;};
+      const vs=cmp(gl.VERTEX_SHADER,vsSrc), fs=cmp(gl.FRAGMENT_SHADER,fsSrc);
+      if(vs&&fs){
+        prog=gl.createProgram(); gl.attachShader(prog,vs); gl.attachShader(prog,fs); gl.linkProgram(prog);
+        if(!gl.getProgramParameter(prog,gl.LINK_STATUS)) prog=null;
+      }
+      if(prog){
+        gl.useProgram(prog);
+        loc={ aPos:gl.getAttribLocation(prog,'aPos'), aNorm:gl.getAttribLocation(prog,'aNorm'), aUv:gl.getAttribLocation(prog,'aUv'),
+          uMvp:gl.getUniformLocation(prog,'uMvp'), uModel:gl.getUniformLocation(prog,'uModel'), uColor:gl.getUniformLocation(prog,'uColor'),
+          uEmissive:gl.getUniformLocation(prog,'uEmissive'), uMetal:gl.getUniformLocation(prog,'uMetal'), uRough:gl.getUniformLocation(prog,'uRough'),
+          uAlpha:gl.getUniformLocation(prog,'uAlpha'), uAmbient:gl.getUniformLocation(prog,'uAmbient'), uMuzzlePos:gl.getUniformLocation(prog,'uMuzzlePos'),
+          uMuzzleCol:gl.getUniformLocation(prog,'uMuzzleCol'), uMuzzleInt:gl.getUniformLocation(prog,'uMuzzleInt'), uTex:gl.getUniformLocation(prog,'uTex') };
+
+        const tc=document.createElement('canvas'); tc.width=tc.height=128; const tx=tc.getContext('2d');
+        tx.fillStyle='#c8c8c8'; tx.fillRect(0,0,128,128);
+        for(let y=0;y<128;y+=2){const v=165+Math.floor(Math.random()*65);tx.fillStyle=`rgb(${v},${v},${v})`;tx.fillRect(0,y,128,1);}
+        metalTex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,metalTex);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,tc);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+
+        const mk=v=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);return{buf:b,count:v.length/8};};
+        const bv=[]; [[[0,0,1],[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]],[[0,0,-1],[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]],[[1,0,0],[.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5]],[[-1,0,0],[-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5]],[[0,1,0],[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5]],[[0,-1,0],[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5]]].forEach(([n,a,b,c,d])=>bv.push(...a,...n,0,0,...b,...n,1,0,...c,...n,1,1,...a,...n,0,0,...c,...n,1,1,...d,...n,0,1));
+        meshes.box=mk(bv);
+
+        const cvv=[], seg=14;
+        for(let i=0;i<seg;i++){const a0=i/seg*Math.PI*2,a1=(i+1)/seg*Math.PI*2,x0=Math.cos(a0)*.5,y0=Math.sin(a0)*.5,x1=Math.cos(a1)*.5,y1=Math.sin(a1)*.5;
+          cvv.push(x0,y0,-.5,Math.cos(a0),Math.sin(a0),0,0,0, x1,y1,-.5,Math.cos(a1),Math.sin(a1),0,1,0, x1,y1,.5,Math.cos(a1),Math.sin(a1),0,1,1, x0,y0,-.5,Math.cos(a0),Math.sin(a0),0,0,0, x1,y1,.5,Math.cos(a1),Math.sin(a1),0,1,1, x0,y0,.5,Math.cos(a0),Math.sin(a0),0,0,1);}
+        meshes.cyl=mk(cvv);
+
+        const sv=[], lat=10, lon=14;
+        for(let i=0;i<lat;i++){const t0=i/lat*Math.PI,t1=(i+1)/lat*Math.PI;
+          for(let j=0;j<lon;j++){const p0=j/lon*Math.PI*2,p1=(j+1)/lon*Math.PI*2,pt=(t,p)=>[Math.sin(t)*Math.cos(p),Math.cos(t),Math.sin(t)*Math.sin(p)],a=pt(t0,p0),b=pt(t0,p1),c=pt(t1,p1),d=pt(t1,p0);
+            sv.push(...a,...a,0,0,...b,...b,1,0,...c,...c,1,1,...a,...a,0,0,...c,...c,1,1,...d,...d,0,1);}}
+        meshes.sph=mk(sv);
+      }
+    }
+
+    let lastMesh=null;
+    function drawMesh(m,model,col,emi,metal=0.6,rough=0.35,alpha=1.0){
+      if(m!==lastMesh){
+        gl.bindBuffer(gl.ARRAY_BUFFER,m.buf);
+        gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos,3,gl.FLOAT,false,32,0);
+        gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm,3,gl.FLOAT,false,32,12);
+        gl.enableVertexAttribArray(loc.aUv); gl.vertexAttribPointer(loc.aUv,2,gl.FLOAT,false,32,24);
+        lastMesh=m;
+      }
+      m4Mul(M_MVP,M_PROJ,model);
+      gl.uniformMatrix4fv(loc.uMvp,false,M_MVP); gl.uniformMatrix4fv(loc.uModel,false,model);
+      gl.uniform3fv(loc.uColor,col); gl.uniform3fv(loc.uEmissive,emi);
+      gl.uniform1f(loc.uMetal,metal); gl.uniform1f(loc.uRough,rough); gl.uniform1f(loc.uAlpha,alpha);
+      gl.drawArrays(gl.TRIANGLES,0,m.count);
+    }
+
+    const Z_EMI=[0,0,0], GUNMETAL=[0.22,0.27,0.34], GOLD_T=[0.96,0.77,0.32], DARK=[0.07,0.11,0.18], WHITE=[0.96,0.98,1], RED=[1,0.23,0.36];
+
+    /* ===== โมเดล 3D แบบ procedural: ปืน มือ และบอท ===== */
+    const sub3=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+    const unit=v=>{const l=Math.hypot(v[0],v[1],v[2])||1;return[v[0]/l,v[1]/l,v[2]/l];};
+    const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+    function Builder(){
+      const g={};
+      const v=(m,p,n)=>{(g[m]||(g[m]=[])).push(p[0],p[1],p[2],n[0],n[1],n[2],0,0);};
+      const tri=(m,a,b,c,na,nb,nc)=>{v(m,a,na);v(m,b,nb||na);v(m,c,nc||na);};
+      // ดึงรูปด้านข้าง [z,y] ให้หนา w พร้อมลบมุม
+      function prism(m,pts,w,bev=0.006,x=0){
+        let area=0; pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length];area+=p[0]*q[1]-q[0]*p[1];});
+        if(area<0)pts=pts.slice().reverse();
+        const n=pts.length, edge=i=>{const a=pts[i],b=pts[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[(b[1]-a[1])/l,-(b[0]-a[0])/l];};
+        const inner=pts.map((p,i)=>{const a=edge((i+n-1)%n),b=edge(i),d=Math.max(0.35,1+a[0]*b[0]+a[1]*b[1]);return[p[0]-(a[0]+b[0])/d*bev,p[1]-(a[1]+b[1])/d*bev];});
+        const hw=w/2, P=(p,xx)=>[x+xx,p[1],p[0]];
+        for(let i=0;i<n;i++){
+          const j=(i+1)%n,e=edge(i),out=[0,e[1],e[0]];
+          const q=(a,b,c,d,nn)=>{tri(m,a,b,c,nn);tri(m,a,c,d,nn);};
+          q(P(pts[i],-hw+bev),P(pts[j],-hw+bev),P(pts[j],hw-bev),P(pts[i],hw-bev),out);
+          for(const s of[-1,1]) q(P(pts[i],s*(hw-bev)),P(pts[j],s*(hw-bev)),P(inner[j],s*hw),P(inner[i],s*hw),unit([s,e[1],e[0]]));
+        }
+        // ear clipping
+        const idx=inner.map((_,i)=>i), cr=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+        let guard=0;
+        while(idx.length>2&&guard++<200){
+          let k=0;
+          for(;k<idx.length;k++){
+            const a=inner[idx[(k+idx.length-1)%idx.length]],b=inner[idx[k]],c=inner[idx[(k+1)%idx.length]];
+            if(cr(a,b,c)<=0)continue;
+            if(!idx.some(o=>{const p=inner[o];return p!==a&&p!==b&&p!==c&&cr(a,b,p)>=0&&cr(b,c,p)>=0&&cr(c,a,p)>=0;}))break;
+          }
+          if(k===idx.length)k=0;
+          const a=inner[idx[(k+idx.length-1)%idx.length]],b=inner[idx[k]],c=inner[idx[(k+1)%idx.length]];
+          for(const s of[-1,1]) tri(m,P(a,s*hw),P(b,s*hw),P(c,s*hw),[s,0,0]);
+          idx.splice(k,1);
+        }
+      }
+      const box=(m,x,y,z,sx,sy,sz,bev=0.004)=>prism(m,[[z-sz/2,y-sy/2],[z+sz/2,y-sy/2],[z+sz/2,y+sy/2],[z-sz/2,y+sy/2]],sx,Math.min(bev,sx/3,sy/3,sz/3),x);
+      // ท่อกลมระหว่างจุดสองจุด รัศมี r1 -> r2
+      function tube(m,a,b,r1,r2=r1,seg=20,caps=true){
+        const d=unit(sub3(b,a)), s=unit(cross(Math.abs(d[1])>0.9?[1,0,0]:[0,1,0],d)), t=cross(d,s);
+        const ring=i=>{const q=i/seg*Math.PI*2;return[0,1,2].map(k=>s[k]*Math.cos(q)+t[k]*Math.sin(q));};
+        const at=(c,n,r)=>[c[0]+n[0]*r,c[1]+n[1]*r,c[2]+n[2]*r];
+        for(let i=0;i<seg;i++){
+          const n0=ring(i),n1=ring(i+1),p0=at(a,n0,r1),p1=at(a,n1,r1),p2=at(b,n1,r2),p3=at(b,n0,r2);
+          tri(m,p0,p1,p2,n0,n1,n1);tri(m,p0,p2,p3,n0,n1,n0);
+          if(caps){tri(m,a,p1,p0,[-d[0],-d[1],-d[2]]);tri(m,b,p3,p2,d);}
+        }
+      }
+      function ball(m,c,rx,ry=rx,rz=rx,seg=14){
+        const pt=(i,j)=>{const t=i/10*Math.PI,p=j/seg*Math.PI*2,n=[Math.sin(t)*Math.cos(p),Math.cos(t),Math.sin(t)*Math.sin(p)];return[[c[0]+n[0]*rx,c[1]+n[1]*ry,c[2]+n[2]*rz],unit([n[0]/rx,n[1]/ry,n[2]/rz])];};
+        for(let i=0;i<10;i++)for(let j=0;j<seg;j++){const a=pt(i,j),b=pt(i,j+1),d=pt(i+1,j),e=pt(i+1,j+1);tri(m,a[0],b[0],e[0],a[1],b[1],e[1]);tri(m,a[0],e[0],d[0],a[1],e[1],d[1]);}
+      }
+      const limb=(m,a,b,r1,r2=r1)=>{tube(m,a,b,r1,r2,14,false);ball(m,a,r1,r1,r1,12);ball(m,b,r2,r2,r2,12);};
+      const bake=()=>Object.entries(g).map(([mat,d])=>{const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return{mat,mesh:{buf,count:d.length/8}};});
+      return{prism,box,tube,ball,limb,bake};
+    }
+
+    const SIGHT_Y={reddot:0.118,holo:0.128,scope:0.13};
+    function buildGun(style,att,arms){
+      const B=Builder(), {prism,box,tube,limb,ball}=B;
+      const L={0:[-0.56,-0.76],1:[-0.46,-0.58],2:[-0.62,-1.02],3:[-0.6,-0.8],4:[-0.56,-0.8],5:[-0.6,-0.82]}[style];
+      const hg=L[0], tip=L[1]-(att.barrel==='long'?0.14:0);
+      // โครงปืนบน/ล่าง
+      prism('body',[[-0.34,-0.005],[0.02,-0.005],[0.035,0.02],[0.02,0.062],[-0.34,0.062]],0.066,0.009);
+      prism('paint',[[-0.33,-0.062],[-0.19,-0.062],[-0.17,-0.04],[-0.07,-0.04],[0.02,-0.028],[0.02,-0.005],[-0.34,-0.005],[-0.345,-0.03]],0.058,0.007);
+      box('steel',0.0345,0.028,-0.15,0.004,0.024,0.085);                    // ช่องคัดปลอก
+      for(const z of[-0.285,-0.08,-0.015]) for(const s of[-1,1]) tube('steel',[s*0.028,-0.022,z],[s*0.036,-0.022,z],0.008);
+      box('dark',0,0.052,0.045,0.05,0.012,0.04);                            // คันรั้ง
+      for(let z=-0.33;z<0.0;z+=0.024) box('dark',0,0.068,z,0.038,0.012,0.014,0.002); // ราง
+      // ด้ามจับ ไก โกร่งไก
+      prism('rubber',[[-0.055,-0.04],[0.0,-0.035],[0.052,-0.19],[0.035,-0.205],[-0.008,-0.2],[-0.028,-0.11]],0.046,0.012);
+      tube('dark',[0,-0.042,-0.155],[0,-0.1,-0.14],0.005);tube('dark',[0,-0.1,-0.14],[0,-0.097,-0.052],0.005);
+      limb('steel',[0,-0.045,-0.095],[0,-0.082,-0.108],0.006,0.004);
+      // แม็กกาซีน
+      const ext=att.mag==='extended'?0.075:0;
+      if(style!==3){
+        prism('dark',[[-0.29,-0.055],[-0.205,-0.055],[-0.19,-0.2-ext],[-0.215,-0.232-ext],[-0.295,-0.224-ext],[-0.305,-0.14]],0.04,0.006);
+        for(const y of[-0.1,-0.14,-0.18]) box('glow',0,y,-0.245,0.043,0.005,0.045,0.001);
+        box('paint',0,-0.232-ext,-0.252,0.05,0.018,0.092);
+        if(att.mag==='quick') prism('accent',[[-0.27,-0.232],[-0.23,-0.232],[-0.225,-0.265],[-0.275,-0.265]],0.03,0.005);
+      }
+      // พานท้าย
+      tube('steel',[0,0.028,0.02],[0,0.028,0.13],0.02);
+      if(style!==1&&!att.ads){
+        prism('paint',[[0.09,0.055],[0.23,0.058],[0.245,-0.09],[0.205,-0.095],[0.15,-0.025],[0.09,0.0]],0.052,0.01);
+        box('rubber',0,-0.018,0.252,0.055,0.155,0.022,0.008);
+      }
+      // ส่วนหน้า
+      prism('paint',[[hg,-0.018],[-0.34,-0.028],[-0.34,0.062],[hg+0.02,0.062],[hg,0.044]],0.064,0.012);
+      for(let z=hg+0.035;z<-0.36;z+=0.042){for(const s of[-1,1]) box('dark',s*0.0325,0.022,z,0.003,0.014,0.026,0.001);box('dark',0,0.068,z,0.034,0.01,0.018,0.002);}
+      for(const s of[-1,1]){box('accent',s*0.033,-0.003,(hg-0.34)/2,0.003,0.006,-hg-0.37,0.001);box('glow',s*0.033,0.046,(hg-0.34)/2,0.003,0.004,-hg-0.39,0.001);}
+      // ลำกล้อง
+      const barrel=(x,y,r)=>{tube('steel',[x,y,hg+0.02],[x,y,tip+0.05],r);tube('dark',[x,y,hg-0.02],[x,y,hg-0.06],r*1.35);
+        if(att.barrel!=='suppressor'){tube('dark',[x,y,tip+0.06],[x,y,tip],r*1.45);for(const z of[0.018,0.038])box('glow',x,y,tip+z,r*3,0.004,0.006,0.001);tube('black',[x,y,tip+0.001],[x,y,tip-0.002],r*0.7);}};
+      if(style===1){barrel(-0.018,0.02,0.012);barrel(0.018,0.02,0.012);}
+      else if(style===5){barrel(0,0.043,0.013);barrel(-0.019,0.01,0.013);barrel(0.019,0.01,0.013);tube('accent',[0,0.022,hg-0.09],[0,0.022,hg-0.115],0.046);}
+      else barrel(0,0.022,style===3?0.022:0.015);
+      if(style===2) for(const s of[-1,1]) box('accent',s*0.026,0.022,(hg+tip)/2,0.008,0.03,hg-tip-0.08);
+      if(style===3){tube('steel',[0,-0.016,hg],[0,-0.016,tip+0.05],0.015);for(let z=hg-0.03;z>hg-0.13;z-=0.022)tube('rubber',[0,-0.016,z],[0,-0.016,z-0.012],0.026);}
+      if(style===4) tube('accent',[0,0.022,hg-0.11],[0,0.022,hg-0.135],0.026);
+      if(att.barrel==='suppressor'){tube('black',[0,0.022,tip+0.11],[0,0.022,tip-0.07],0.034);for(const z of[0.09,-0.04])tube('steel',[0,0.022,tip+z],[0,0.022,tip+z-0.01],0.0355);}
+      // ศูนย์เล็ง
+      const sy=SIGHT_Y[att.sight];
+      if(att.sight==='scope'){
+        tube('black',[0,sy,-0.09],[0,sy,-0.25],0.022,0.022,24,false);tube('black',[0,sy,-0.25],[0,sy,-0.31],0.022,0.035,24,false);tube('black',[0,sy,-0.09],[0,sy,-0.04],0.022,0.03,24,false);
+        tube('lens',[0,sy,-0.306],[0,sy,-0.31],0.033);tube('lens',[0,sy,-0.042],[0,sy,-0.046],0.027);
+        tube('steel',[0,sy+0.02,-0.17],[0,sy+0.045,-0.17],0.012);tube('steel',[0.02,sy,-0.17],[0.045,sy,-0.17],0.012);
+        for(const z of[-0.12,-0.23]){box('dark',0,0.092,z,0.022,0.045,0.02);tube('dark',[0,sy,z+0.01],[0,sy,z-0.01],0.026,0.026,24,false);}
+      } else {
+        box('dark',0,0.082,-0.19,0.05,0.018,0.1);
+        const h=att.sight==='holo'?0.072:0.056, w=att.sight==='holo'?0.066:0.054;
+        for(const s of[-1,1]) box('black',s*w/2,sy,-0.215,0.008,h,att.sight==='holo'?0.06:0.022,0.003);
+        box('black',0,sy+h/2,-0.215,w+0.008,0.008,att.sight==='holo'?0.06:0.022,0.003);
+        box('black',0,sy-h/2,-0.215,w+0.008,0.008,0.03,0.003);
+        ball('red',[0,sy,-0.215],0.0028);
+      }
+      if(arms){
+        // มือขวากำด้าม
+        ball('glove',[0.026,-0.115,0.012],0.03,0.055,0.042);
+        for(let i=0;i<3;i++){const y=-0.095-i*0.031,z=-0.035+i*0.015;limb('glove',[0.034,y,z+0.02],[0.008,y-0.004,z-0.022],0.016,0.014);limb('glove',[0.008,y-0.004,z-0.022],[-0.028,y-0.006,z-0.004],0.014,0.012);ball('pad',[0.042,y,z+0.012],0.008,0.012,0.012);}
+        limb('glove',[0.03,-0.055,0.02],[0.024,-0.062,-0.085],0.015,0.011);
+        limb('glove',[-0.018,-0.07,0.035],[-0.036,-0.082,-0.02],0.019,0.013);
+        limb('glove',[0.03,-0.15,0.035],[0.07,-0.2,0.12],0.04,0.045);
+        limb('cloth',[0.07,-0.2,0.12],[0.2,-0.38,0.36],0.052,0.075);
+        tube('accent',[0.068,-0.197,0.116],[0.084,-0.219,0.146],0.056,0.058,20,false);
+        // มือซ้ายประคองหน้า
+        const z0=Math.max(hg+0.09,-0.5);
+        ball('glove',[-0.014,-0.06,z0],0.046,0.028,0.066);
+        for(let i=0;i<4;i++){const z=z0-0.048+i*0.031;limb('glove',[-0.02,-0.066,z],[0.03,-0.048,z-0.004],0.015,0.014);limb('glove',[0.03,-0.048,z-0.004],[0.046,-0.006,z-0.006],0.014,0.011);ball('pad',[0.04,-0.055,z-0.004],0.01,0.01,0.01);}
+        limb('glove',[-0.042,-0.055,z0+0.03],[-0.044,0.0,z0-0.035],0.019,0.012);
+        limb('glove',[-0.045,-0.08,z0+0.035],[-0.11,-0.14,z0+0.13],0.038,0.043);
+        limb('cloth',[-0.11,-0.14,z0+0.13],[-0.36,-0.36,z0+0.5],0.05,0.075);
+        tube('accent',[-0.108,-0.138,z0+0.127],[-0.125,-0.153,z0+0.153],0.054,0.056,20,false);
+      }
+      return{parts:B.bake(),muzzle:[0,0.022,tip-(att.barrel==='suppressor'?0.08:0.01)],sightY:sy};
+    }
+    // บอทคู่ต่อสู้ (สูง ~1.3 หน่วย จุดกลางอยู่กลางอก)
+    function buildBot(){
+      const B=Builder(), {prism,box,tube,limb,ball}=B;
+      prism('dark',[[-0.09,-0.16],[0.09,-0.16],[0.12,0.12],[0.08,0.2],[-0.08,0.2],[-0.12,0.12]],0.34,0.04);
+      box('red',0,0.06,0.125,0.17,0.07,0.012);box('steel',0,-0.06,0.11,0.2,0.09,0.02);
+      ball('steel',[0,0.34,0],0.105,0.12,0.11);box('red',0,0.35,0.1,0.14,0.032,0.03);
+      for(const s of[-1,1]){
+        ball('accent',[s*0.21,0.14,0],0.07);
+        limb('dark',[s*0.22,0.11,0],[s*0.24,-0.06,0.05],0.048,0.042);limb('steel',[s*0.24,-0.06,0.05],[s*0.07,-0.04,0.23],0.042,0.035);
+        limb('dark',[s*0.09,-0.2,0],[s*0.12,-0.48,0.03],0.072,0.052);limb('steel',[s*0.12,-0.48,0.03],[s*0.13,-0.78,0],0.052,0.042);
+        box('black',s*0.13,-0.82,0.05,0.1,0.06,0.17);
+      }
+      box('black',0,-0.02,0.29,0.06,0.075,0.24);tube('steel',[0,-0.005,0.4],[0,-0.005,0.5],0.018);
+      box('dark',0,-0.19,0,0.28,0.08,0.17);
+      return B.bake();
+    }
+
+    const gunCache={}; let botParts=null, curMuzzle=[0,0.022,-0.76];
+    const getAtt=id=>Object.assign({sight:'reddot',barrel:'standard',mag:'standard'},(save.attach||{})[id]);
+    function materials(skin){
+      const g=skin.g;
+      return{ // สี, เรืองแสง, ความเป็นโลหะ, ความหยาบ
+        body:[[0.34,0.36,0.4],Z_EMI,0.9,0.36], paint:[skin.p,Z_EMI,0.45,0.34], dark:[[0.2,0.21,0.23],Z_EMI,0.75,0.45],
+        black:[[0.08,0.085,0.095],Z_EMI,0.4,0.42], steel:[[0.68,0.7,0.73],Z_EMI,1,0.26], accent:[[0.98,0.76,0.36],Z_EMI,1,0.24],
+        rubber:[[0.11,0.11,0.12],Z_EMI,0,0.8], glove:[[0.17,0.18,0.2],Z_EMI,0,0.62], pad:[[0.08,0.08,0.09],Z_EMI,0.3,0.4],
+        cloth:[[0.2,0.24,0.19],Z_EMI,0,0.95], glow:[g,[g[0]*0.7,g[1]*0.7,g[2]*0.7],0.2,0.3], red:[RED,[0.8,0.1,0.16],0,0.3],
+        lens:[[0.1,0.35,0.55],[0.02,0.09,0.16],1,0.05]
+      };
+    }
+    function drawParts(parts,root,mats,flashed){
+      for(const p of parts){const m=mats[p.mat];drawMesh(p.mesh,root,m[0],flashed?[0.6,0.7,0.8]:m[1],m[2],m[3],1);}
+    }
+    function drawWeapon3D(root,bObj,skin,withArm,reloadProg,flash){
+      const att=Object.assign(getAtt(bObj.id),{ads:withArm&&game.aiming}), key=[bObj.style,att.sight,att.barrel,att.mag,withArm,att.ads].join();
+      const gun=gunCache[key]||(gunCache[key]=buildGun(bObj.style,att,withArm));
+      curMuzzle=gun.muzzle;
+      drawParts(gun.parts,root,materials(skin),false);
+      if(flash>0.3&&att.barrel!=='suppressor'){
+        const g=skin.g, m=gun.muzzle;
+        gl.depthMask(false);
+        drawMesh(meshes.sph,part(root,m[0],m[1],m[2]-0.04,0,0,0,0.028,0.028,0.07),WHITE,WHITE,0,1,flash*0.9);
+        for(let i=0;i<4;i++) drawMesh(meshes.sph,part(root,m[0],m[1],m[2]-0.025,0,0,i*0.785+game.swayT*40,0.11*flash,0.008,0.012),g,g,0,1,flash*0.8);
+        gl.depthMask(true);
+      }
+    }
+
+    const D2R=Math.PI/180;
+    const viewFov=()=>{if(!game.aiming)return 62;return getAtt(save.equipped).sight==='scope'?28:48;};
+    // แปลงตำแหน่งในโลก (yaw, pitch, ระยะ) เป็นพิกัดกล้อง รวมการเอียงเครื่อง
+    function toView(yaw,pitch,dist){
+      const y=(yaw-game.yaw)*D2R, p=pitch*D2R, cp=game.pitch*D2R, roll=game.roll*D2R;
+      const x=Math.sin(y)*Math.cos(p), up=Math.sin(p), fwd=Math.cos(y)*Math.cos(p);
+      const up2=up*Math.cos(cp)-fwd*Math.sin(cp), fwd2=fwd*Math.cos(cp)+up*Math.sin(cp);
+      return[(x*Math.cos(roll)+up2*Math.sin(roll))*dist,(up2*Math.cos(roll)-x*Math.sin(roll))*dist,-fwd2*dist];
+    }
+    function drawDrone3D(d, time){
+      const bot=d.type==='bot';
+      const s=d.type==='boss'?1.55:d.type==='shield'?1.05:0.85;
+      const [wx,wy,wz]=toView(d.yaw,d.pitch+(bot?0:Math.sin(time*3.1+d.phase)*2),d.dist);
+      if(wz>-0.6) return null;
+      const f=1/Math.tan(viewFov()*Math.PI/360), W=window.innerWidth, H=window.innerHeight;
+      const rad=(bot?0.3:0.48*s);
+      const screen={ x:W*0.5+(wx/-wz)*f*H*0.5, y:H*0.5-(wy/-wz)*f*H*0.5, r:Math.max(18,(rad/-wz)*f*H*0.5) };
+      screen.hy=screen.y-(bot?(0.34/-wz)*f*H*0.5:0);
+      if(!gl||!prog){ // อุปกรณ์ไม่มี WebGL: วาดโดรนแบบ 2D แทน
+        fx.fillStyle=d.flash>0?'#fff':d.type==='boss'?'#F5C451':'#FF3B5C';
+        fx.beginPath(); fx.arc(screen.x,screen.y,screen.r*0.7,0,6.283); fx.fill();
+        return screen;
+      }
+      m4T(M_ROOT,wx,wy,wz);
+      m4RZ(M_T1,-game.roll*D2R); m4Mul(M_ROOT,M_ROOT,M_T1);
+      m4RX(M_T1,-game.pitch*D2R); m4Mul(M_ROOT,M_ROOT,M_T1);
+      m4RY(M_T1,-(d.yaw-game.yaw)*D2R); m4Mul(M_ROOT,M_ROOT,M_T1);
+      const hit=d.flash>0?1:0;
+      if(bot){
+        if(!botParts)botParts=buildBot();
+        drawParts(botParts,M_ROOT,materials(SKINS.crimson),hit);
+        return screen;
+      }
+      drawMesh(meshes.sph,part(M_ROOT,0,0,0,0,0,0,0.42*s,0.34*s,0.42*s),hit?WHITE:(d.type==='boss'?[0.14,0.1,0.2]:GUNMETAL),hit?[0.5,0.8,1]:Z_EMI,0.85,0.28,1);
+      const eye=hit?WHITE:(d.type==='boss'?GOLD_T:RED);
+      drawMesh(meshes.sph,part(M_ROOT,0,0,0.34*s,0,0,0,0.15*s,0.15*s,0.12*s),eye,eye,0.2,0.1,1);
+      const span=0.78*s;
+      drawMesh(meshes.box,part(M_ROOT,0,0.04*s,0,0,0,0,span*2,0.08*s,0.12*s),DARK,Z_EMI,0.75,0.32,1);
+      if(d.type==='boss') drawMesh(meshes.box,part(M_ROOT,0,0.28*s,-0.05*s,0,0,0.35,1.3*s,0.12*s,0.16*s),GOLD_T,[0.28,0.18,0],0.92,0.2,1);
+      gl.depthMask(false);
+      const rot=time*18;
+      drawMesh(meshes.cyl,part(M_ROOT,-span,0.11*s,0,Math.PI/2,rot,0,0.42*s,0.42*s,0.025),[0.65,0.88,1],[0.1,0.2,0.3],0.1,0.2,0.42);
+      drawMesh(meshes.cyl,part(M_ROOT,span,0.11*s,0,Math.PI/2,-rot,0,0.42*s,0.42*s,0.025),[0.65,0.88,1],[0.1,0.2,0.3],0.1,0.2,0.42);
+      if(d.shield>0) drawMesh(meshes.sph,part(M_ROOT,0,0,0,0,0,0,0.68*s,0.62*s,0.68*s),[0.13,0.83,0.93],[0.12,0.42,0.55],0.2,0.1,0.26);
+      gl.depthMask(true);
+      return screen;
+    }
+
+    /* ========================================================
+       5. POOLS, STATE & MAIN LOOP
+    ========================================================= */
+    const muzzlePt={x:0,y:0};
+    const bolts = Array.from({length:24},()=>({active:false,x1:0,y1:0,x2:0,y2:0,life:0,col:'#22D3EE'}));
+    const sparks = Array.from({length:64},()=>({active:false,x:0,y:0,vx:0,vy:0,life:0,col:'#F5C451',s:3}));
+    const floats = Array.from({length:20},()=>({active:false,x:0,y:0,text:'',col:'#fff',life:0}));
+    const spawnBolt=(x1,y1,x2,y2,col,mine=true)=>{for(const b of bolts)if(!b.active){Object.assign(b,{active:true,x1,y1,x2,y2,life:0.12,col,mine});return;}};
+    const spawnSparks=(x,y,col,n=8)=>{let c=0;for(const p of sparks)if(!p.active&&c<n){const a=Math.random()*6.283,sp=70+Math.random()*200;Object.assign(p,{active:true,x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.28+Math.random()*0.18,col,s:2.5});c++;}};
+    const spawnFloat=(x,y,text,col)=>{for(const f of floats)if(!f.active){Object.assign(f,{active:true,x,y,text,col,life:0.52});return;}};
+
+    const game = {
+      active:false, paused:false, activeTab:'play', mode:'wave',
+      hp:170, maxHp:170, ammo:21, maxAmmo:21, reloading:false, reloadProg:0,
+      lastShot:0, firing:false, aiming:false, boost:false, emp:2, wave:1, score:0, tags:0, shots:0, hits:0, timeLeft:60,
+      yaw:0, pitch:0, recoil:0, muzzleFlash:0, swayT:0, hitMarker:0, pickMode:false, waveDelay:0, drones:[], empRing:0,
+      roll:0, shield:60, sinceHurt:9, down:0, stun:0, smoke:0, flashN:2, smokeN:1, teamA:0, teamB:0, allyT:6, respawns:[], dragYaw:0, dragPitch:0, gyroYaw:0, gyroPitch:0, previewYaw:1.25, previewPitch:0.12, parallaxX:0, parallaxY:0
+    };
+
+    let qualMode=save.quality||'auto', effDpr=1, fpsAcc=0, fpsFr=0, lastFps=60;
+    function applyQuality(force=true){
+      const prev=effDpr;
+      const b=Math.min(2,window.devicePixelRatio||1);
+      effDpr=qualMode==='smooth'?Math.min(1,b):qualMode==='realistic'?Math.min(1.5,b):(lastFps<40?Math.min(1,b):(lastFps>54||force?Math.min(1.75,b):prev));
+      if(force||effDpr!==prev) resize();
+      document.querySelectorAll('.qual-chip').forEach(c=>c.classList.toggle('on',c.dataset.q===qualMode));
+    }
+    function resize(){
+      const w=window.innerWidth, h=window.innerHeight;
+      glCanvas.width=Math.max(1,Math.floor(w*effDpr)); glCanvas.height=Math.max(1,Math.floor(h*effDpr));
+      fxCanvas.width=Math.max(1,Math.floor(w*Math.min(1.25,effDpr))); fxCanvas.height=Math.max(1,Math.floor(h*Math.min(1.25,effDpr)));
+      fx.setTransform(fxCanvas.width/w,0,0,fxCanvas.height/h,0,0);
+      if(gl) gl.viewport(0,0,glCanvas.width,glCanvas.height);
+    }
+    window.addEventListener('resize',resize); applyQuality();
+
+    const getBlaster=()=>{const b=BLASTERS.find(x=>x.id===save.equipped)||BLASTERS[0];const lv=save.levels[b.id]||1;const a=getAtt(b.id);return Object.assign({},b,{lv,dmg:Math.round(b.dmg*(1+(lv-1)*0.14)*(a.barrel==='long'?1.12:a.barrel==='suppressor'?0.95:1)),rof:b.rof+(a.barrel==='long'?20:0),mag:Math.round((b.mag+(lv-1)*2)*(a.mag==='extended'?1.5:1)),reload:b.reload*(a.mag==='quick'?0.7:a.mag==='extended'?1.2:1)});};
+    function buildAmmoTicks(){const w=$('ammoSegments');w.innerHTML='';for(let i=0;i<game.maxAmmo;i++){const d=document.createElement('div');d.className='ammo-tick';w.appendChild(d);}}
+    function updateHud(){
+      $('hudHpNum').textContent=Math.max(0,game.hp);
+      const pct=Math.max(0,game.hp/game.maxHp*100);
+      $('hudHpBar').style.height=`${pct}%`;
+      $('hudHpBar').style.background=pct<30?'linear-gradient(0deg,#FF3B5C,#fda4af)':'linear-gradient(0deg,#22D3EE,#fff)';
+      $('hudAmmoCur').textContent=game.ammo; $('hudAmmoMax').textContent=game.maxAmmo;
+      const ch=$('ammoSegments').children;
+      for(let i=0;i<ch.length;i++){ch[i].style.opacity=i<game.ammo?'1':'0.16';ch[i].style.background=game.ammo<=5?'#FF3B5C':'#22D3EE';}
+      $('hudEmpBadge').textContent=game.emp;
+      $('flashBadge').textContent=game.flashN; $('smokeBadge').textContent=game.smokeN;
+      $('hudShieldBar').style.width=`${Math.max(0,game.shield/60*100)}%`;
+      $('hudWaveText').textContent=game.mode==='blitz'?`BLITZ ${Math.ceil(game.timeLeft)}s`:game.mode==='party'?`น้ำเงิน ${game.teamA} : ${game.teamB} แดง`:`WAVE ${game.wave}`;
+    }
+
+    let bannerT=null, launching=false, wakeLock=null;
+    function showBanner(t,s){
+      $('waveBannerTitle').textContent=t; $('waveBannerSub').textContent=s;
+      const b=$('waveBanner'); b.style.opacity='1'; sfx.wave(); clearTimeout(bannerT); bannerT=setTimeout(()=>b.style.opacity='0',1300);
+    }
+
+    function makeBot(yaw){
+      return{type:'bot',yaw:yaw===undefined?Math.random()*360-180:yaw,pitch:-7+Math.random()*4,dist:3.2+Math.random()*2.2,vyaw:(Math.random()>0.5?1:-1)*9,phase:Math.random()*6,hp:100,maxHp:100,shield:0,cd:2.5+Math.random()*2.5,flash:0,sx:0,sy:0,sr:0};
+    }
+    function hurt(n){
+      if(game.down>0)return;
+      game.sinceHurt=0;
+      const a=Math.min(game.shield,n); game.shield-=a; game.hp=Math.max(0,game.hp-(n-a));
+      $('hitVignette').style.opacity='1'; setTimeout(()=>$('hitVignette').style.opacity='0',150);
+      if(navigator.vibrate)navigator.vibrate(60);
+      updateHud();
+      if(game.hp>0)return;
+      if(game.mode==='party'){game.teamB++;game.down=3;game.firing=false;checkTeams();}
+      else endMatch('DEFEAT');
+    }
+    function checkTeams(){
+      if(!game.active)return;
+      if(game.teamA>=15)endMatch('ทีมคุณชนะ');else if(game.teamB>=15)endMatch('ทีมแดงชนะ');else updateHud();
+    }
+    function useGadget(kind){
+      if(!game.active||game.paused||game.down>0||game[kind+'N']<=0)return;
+      unlockAudio(); game[kind+'N']--; sfx.emp();
+      if(kind==='flash'){game.stun=4;$('flashVeil').style.opacity='0.95';setTimeout(()=>$('flashVeil').style.opacity='0',180);toast('บอทตาพร่า 4 วินาที');}
+      else{game.smoke=6;toast('ม่านควัน: ศัตรูยิงคุณไม่ได้ 6 วินาที');}
+      updateHud();
+    }
+    // อัปเดตโล่ การเกิดใหม่ และคะแนนทีม
+    function tickRules(dt){
+      game.stun=Math.max(0,game.stun-dt); game.smoke=Math.max(0,game.smoke-dt); game.sinceHurt+=dt;
+      $('smokeVeil').style.opacity=Math.min(1,game.smoke)*0.75;
+      if(game.sinceHurt>4&&game.shield<60&&game.down<=0){game.shield=Math.min(60,game.shield+25*dt);$('hudShieldBar').style.width=`${game.shield/60*100}%`;}
+      const down=$('downScreen');
+      if(game.down>0){
+        game.down-=dt; down.classList.remove('hidden'); $('downCount').textContent=Math.max(1,Math.ceil(game.down));
+        if(game.down<=0){game.down=0;game.hp=game.maxHp;game.shield=60;game.ammo=game.maxAmmo;down.classList.add('hidden');updateHud();}
+      }
+      if(game.mode!=='party')return;
+      for(let i=game.respawns.length-1;i>=0;i--){game.respawns[i]-=dt;if(game.respawns[i]<=0){game.respawns.splice(i,1);game.drones.push(makeBot());}}
+      game.allyT-=dt;
+      if(game.allyT<=0){game.allyT=4+Math.random()*4;if(Math.random()<0.5)game.teamA++;else game.teamB++;checkTeams();}
+    }
+
+    function spawnWave(num){
+      game.drones=[];
+      if(game.mode==='party'){for(let i=0;i<3;i++)game.drones.push(makeBot([-25,70,-110][i]));return;}
+      const count=game.mode==='blitz'?4:Math.min(7,2+num);
+      const hasBoss=game.mode==='wave'&&num%3===0;
+      for(let i=0;i<count;i++){
+        const boss=hasBoss&&i===0;
+        const type=boss?'boss':(i%3===0?'shield':'scout');
+        game.drones.push({type,yaw:(i/count)*360-180+(Math.random()-0.5)*35,pitch:-6+Math.random()*16,dist:3.6+Math.random()*2.6,vyaw:(Math.random()>0.5?1:-1)*(10+Math.random()*14),phase:Math.random()*6,hp:boss?190+num*28:46+num*8,maxHp:boss?190+num*28:46+num*8,shield:type==='shield'?36:0,cd:2.4+Math.random()*2.2,flash:0,sx:0,sy:0,sr:0});
+      }
+      if(game.mode==='wave') showBanner(`WAVE ${num}`,hasBoss?'ราชาโดรนเทพปรากฏตัว!':'หมุนมือถือ 360° เพื่อกำจัดโดรน');
+    }
+
+    async function launchGame(mode=game.mode){
+      if(launching)return; launching=true;
+      try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});}catch(e){}
+      try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>wakeLock=l).catch(()=>{});}catch(e){}
+      unlockAudio();
+      // iOS ต้องขอสิทธิ์เซนเซอร์ทันทีจากการแตะ ก่อน await อื่น
+      bindGyro(); // ผูกไว้ก่อน ถ้าเบราว์เซอร์ให้สิทธิ์ ค่าจะเข้ามาเอง
+      let gyroAsk=null;
+      if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+        try{gyroAsk=DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')bindGyro();}).catch(()=>{});}catch(e){}
+      }
+      game.active=false;
+      resetMatchFx();
+      try{
+        if(save.camEnabled) await startCamera(cam.facing); else stopCamera();
+        if(gyroAsk) await gyroAsk;
+      } finally { launching=false; }
+      resetDailyMissions();
+      const b=getBlaster();
+      game.mode=mode; game.active=true; game.paused=false;
+      game.hp=170; game.maxHp=170; game.maxAmmo=b.mag; game.ammo=b.mag;
+      game.emp=2; game.flashN=2; game.smokeN=1; game.shield=60; game.sinceHurt=9; game.down=0; game.stun=0; game.smoke=0; game.teamA=0; game.teamB=0; game.allyT=6; game.respawns=[]; game.wave=1; game.score=0; game.tags=0; game.shots=0; game.hits=0; game.timeLeft=60;
+      buildAmmoTicks(); spawnWave(1);
+      if(mode==='blitz') showBanner('BLITZ 60s','ยิงทำคอมโบให้เร็วที่สุด!');
+      if(mode==='party') showBanner('TEAM 3v3','ทีมแรกที่ครบ 15 แท็กชนะ (เพื่อนร่วมทีมเป็นบอท)');
+      $('hubScreen').classList.add('hidden');
+      $('stageRing').style.display='none';
+      $('hudLayer').style.display='block';
+      syncCamButtons(); updateHud();
+    }
+
+    function resetMatchFx(){
+      Object.assign(game,{paused:false,firing:false,aiming:false,boost:false,reloading:false,reloadProg:0,pickMode:false,waveDelay:0,empRing:0,recoil:0,muzzleFlash:0,hitMarker:0,lastShot:0,parallaxX:0,parallaxY:0,yaw:0,pitch:0,dragYaw:0,dragPitch:0,gyroYaw:0,gyroPitch:0,drones:[]});
+      baseHeading=null; gyroLive=false; drag=null; radarTick=1; game.roll=0;
+      [bolts,sparks,floats].forEach(l=>l.forEach(o=>o.active=false));
+      clearTimeout(bannerT); $('waveBanner').style.opacity='0';
+      $('reloadPill').classList.add('hidden'); $('pickBanner').classList.add('hidden');
+      $('downScreen').classList.add('hidden'); $('smokeVeil').style.opacity='0'; $('flashVeil').style.opacity='0'; $('aimBtn').classList.remove('is-on'); $('boostBtn').classList.remove('on');
+      $('hitVignette').style.opacity='0'; $('empVignette').style.opacity='0';
+    }
+    function leaveMatch(){
+      game.active=false; resetMatchFx(); stopCamera(); if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;} $('hudLayer').style.display='none';
+    }
+    function endMatch(title){
+      leaveMatch();
+      const acc=game.shots?Math.round(game.hits/game.shots*100):0;
+      const rew=Math.max(60,Math.round(game.score*0.14)+game.wave*22);
+      save.coins+=rew; save.tokens++; if(game.wave>save.bestWave)save.bestWave=game.wave;
+      if(game.score>save.bestScore)save.bestScore=game.score;
+      save.tags+=game.tags; save.shots+=game.shots; save.hits+=game.hits;
+      if(game.wave>=3){const m2=save.missions.find(x=>x.id==='m2');if(m2&&!m2.claimed)m2.cur=1;}
+      persist();
+      $('sumTitle').textContent=title; $('sumScore').textContent=game.score.toLocaleString();
+      $('sumAcc').textContent=`${acc}%`; $('sumReward').textContent=`+${rew} L`;
+      $('summaryModal').classList.add('open');
+    }
+
+    function startReload(){
+      if(!game.active||game.paused||game.reloading||game.ammo===game.maxAmmo)return;
+      game.reloading=true; game.reloadProg=0.001; $('reloadPill').classList.remove('hidden'); sfx.reload();
+    }
+
+    function triggerEmp(){
+      if(!game.active||game.paused||game.down>0||game.emp<=0)return;
+      unlockAudio(); game.emp--; game.empRing=1; sfx.emp();
+      $('empVignette').style.opacity='1'; setTimeout(()=>$('empVignette').style.opacity='0',250);
+      for(let i=game.drones.length-1;i>=0;i--){
+        const d=game.drones[i]; d.shield=0; d.hp-=75; d.flash=0.22;
+        if(d.hp<=0) killDrone(d);
+      }
+      afterKills();
+      updateHud();
+    }
+
+    function killDrone(d){
+      const i=game.drones.indexOf(d); if(i<0)return;
+      game.drones.splice(i,1); sfx.kill(); game.tags++; game.score+=(d.type==='boss'?420:120)*game.wave;
+      if(game.mode==='party'){game.teamA++;game.respawns.push(2.5);}
+      if(d.sr>0) spawnSparks(d.sx,d.sy,'#F5C451',16);
+    }
+    function afterKills(){
+      if(!game.active)return;
+      if(game.mode==='party')return checkTeams();
+      if(game.drones.length)return;
+      if(game.mode==='blitz') spawnWave(1);
+      else if(game.waveDelay<=0) game.waveDelay=0.8;
+    }
+
+    function fireWeapon(){
+      if(!game.active||game.paused||game.reloading||game.pickMode||game.down>0)return;
+      unlockAudio();
+      const b=getBlaster(), now=performance.now();
+      if(now-game.lastShot<b.rof)return;
+      if(game.ammo<=0){startReload();return;}
+      const shots=game.boost?Math.min(3,game.ammo):1;
+      const w=window.innerWidth, h=window.innerHeight, cx=w*0.5, cy=h*0.5;
+      const sk=SKINS[save.skin]||SKINS.default;
+      for(let s=0;s<shots;s++){
+        game.ammo--; game.shots++; game.recoil=1; game.muzzleFlash=1; if(getAtt(b.id).barrel==='suppressor')tone('triangle',320,90,0.07,0.05);else sfx.fire(b.id);
+        if(navigator.vibrate)navigator.vibrate(14);
+        const mx=muzzlePt.x||w*0.6, my=muzzlePt.y||h*0.7;
+        let landed=false;
+        for(let p=0;p<b.pellets;p++){
+          const tx=cx+(b.pellets>1?(p-1)*20:0), ty=cy;
+          spawnBolt(mx,my,tx,ty,sk.hex);
+          let hit=false;
+          for(const t of cv.targets){
+            if(tx>=t.x&&tx<=t.x+t.w&&ty>=t.y&&ty<=t.y+t.h){
+              hit=true; landed=true; game.hitMarker=0.16; game.score+=150; sfx.hit();
+              spawnSparks(tx,ty,'#F5C451',8); spawnFloat(tx,ty-14,'AR TAG!','#F5C451'); break;
+            }
+          }
+          if(!hit){
+            // เลือกโดรนที่ใกล้ที่สุดซึ่งอยู่ใต้เป้า
+            let d=null, dist=0;
+            for(const o of game.drones){
+              if(o.sr<=0)continue;
+              const q=Math.min(Math.hypot(tx-o.sx,ty-o.sy),o.type==='bot'?Math.hypot(tx-o.sx,ty-o.hy)*1.6:1e9);
+              if(q<=o.sr*1.25&&(!d||o.dist<d.dist)){d=o;dist=q;}
+            }
+            if(d){
+              landed=true; game.hitMarker=0.16;
+              const crit=d.type==='bot'?Math.hypot(tx-d.sx,ty-d.hy)<=d.sr*0.55:dist<=d.sr*0.42, dmg=crit?Math.round(b.dmg*1.6):b.dmg;
+              if(crit)sfx.crit();else sfx.hit();
+              if(d.shield>0)d.shield=Math.max(0,d.shield-dmg);else d.hp-=dmg;
+              d.flash=0.12; spawnSparks(tx,ty,crit?'#F5C451':sk.hex,9);
+              spawnFloat(tx,ty-16,crit?`CRIT -${dmg}`:`-${dmg}`,crit?'#F5C451':'#fff');
+              if(d.hp<=0) killDrone(d);
+            }
+          }
+        }
+        if(landed){
+          game.hits++;
+          const m1=save.missions.find(x=>x.id==='m1'); if(m1&&!m1.claimed)m1.cur=Math.min(m1.goal,m1.cur+1);
+        }
+      }
+      game.lastShot=now; updateHud(); if(game.ammo===0)startReload();
+      afterKills();
+    }
+
+    let gyroBound=false, baseHeading=null, basePitch=0, drag=null;
+    const wrap180=a=>((a+180)%360+360)%360-180;
+    let gyroLive=false;
+    function applyView(){
+      if(gyroLive){game.yaw=wrap180(game.gyroYaw+game.dragYaw);game.pitch=game.gyroPitch;}
+      else{game.yaw=wrap180(game.dragYaw);game.pitch=game.dragPitch;game.roll=0;}
+    }
+    function onOrient(e){
+      if(!game.active||game.paused||e.alpha==null||e.beta==null||e.gamma==null)return;
+      const k=Math.PI/180, a=e.alpha*k, b=e.beta*k, g=e.gamma*k;
+      const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g);
+      // แกนเครื่องในพิกัดโลก: X ขวา, Y บนเครื่อง, Z ออกจากจอ
+      const X=[ca*cg-sa*sb*sg, sa*cg+ca*sb*sg, -cb*sg], Y=[-sa*cb, ca*cb, sb], Z=[ca*sg+sa*sb*cg, sa*sg-ca*sb*cg, cb*cg];
+      const o=(screen.orientation&&typeof screen.orientation.angle==='number'?screen.orientation.angle:(window.orientation||0))*k;
+      const right=X.map((v,i)=>v*Math.cos(o)-Y[i]*Math.sin(o)), up=X.map((v,i)=>v*Math.sin(o)+Y[i]*Math.cos(o));
+      const heading=Math.atan2(-Z[0],-Z[1])/k, elev=Math.asin(Math.max(-1,Math.min(1,-Z[2])))/k, roll=Math.atan2(right[2],up[2])/k;
+      if(baseHeading===null){baseHeading=heading;gyroLive=true;game.gyroYaw=0;game.gyroPitch=elev;game.roll=roll;game.dragYaw=0;}
+      const t=wrap180(heading-baseHeading), m=0.55; // กรองสัญญาณสั่น
+      game.gyroYaw=wrap180(game.gyroYaw+wrap180(t-game.gyroYaw)*m);
+      game.gyroPitch+=(elev-game.gyroPitch)*m;
+      if(Math.abs(elev)<75) game.roll=wrap180(game.roll+wrap180(roll-game.roll)*m);
+      applyView();
+    }
+    function bindGyro(){
+      if(gyroBound)return; gyroBound=true;
+      window.addEventListener('deviceorientation',onOrient,true);
+    }
+
+    let lastTime=performance.now(), radarTick=0;
+    function loop(now){
+      requestAnimationFrame(loop);
+      const fpsRaw=(now-lastTime)/1000;
+      const dt=Math.min(0.05,Math.max(0.001,(now-lastTime)/1000)); lastTime=now;
+      fpsAcc+=Math.min(1,Math.max(0,fpsRaw)); fpsFr++;
+      if(fpsAcc>=0.5){
+        lastFps=Math.round(fpsFr/fpsAcc); fpsAcc=0; fpsFr=0;
+        $('hudFpsVal').textContent=lastFps;
+        $('hudFpsVal').style.color=lastFps>=50?'#10B981':lastFps>=36?'#F5C451':'#FF3B5C';
+        if(qualMode==='auto'&&game.active&&!game.paused)applyQuality(false);
+      }
+      const w=window.innerWidth, h=window.innerHeight;
+      const fxDt=game.paused?0:dt;
+      fx.clearRect(0,0,w,h);
+
+      if(gl&&prog){
+        gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+        gl.useProgram(prog); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,metalTex);
+        gl.uniform1i(loc.uTex,0); gl.uniform3fv(loc.uAmbient,cv.ambient);
+      }
+
+      // Live 3D Spinning Preview in Hub / Armory
+      if(!game.active){
+        const showGun=game.activeTab==='play'||game.activeTab==='blasters';
+        $('stageRing').style.display=showGun?'block':'none';
+        if(showGun&&gl&&prog){
+          m4P(M_PROJ,42*Math.PI/180,w/h,0.1,30);
+          gl.uniform3fv(loc.uMuzzlePos,[0,0,-2]); gl.uniform3fv(loc.uMuzzleCol,[0,0,0]); gl.uniform1f(loc.uMuzzleInt,0);
+          game.previewYaw+=dt*0.35;
+          m4T(M_ROOT,0,-0.02,-1.6);
+          m4RX(M_T1,game.previewPitch); m4Mul(M_ROOT,M_ROOT,M_T1);
+          m4RY(M_T1,game.previewYaw); m4Mul(M_ROOT,M_ROOT,M_T1);
+          m4T(M_T1,0,0.03,0.33); m4Mul(M_ROOT,M_ROOT,M_T1);
+          const sel=BLASTERS.find(b=>b.id===selectedId)||BLASTERS[0];
+          drawWeapon3D(M_ROOT,sel,SKINS[save.skin]||SKINS.default,false,0,0);
+        }
+        return;
+      }
+
+      if(!game.paused){
+        game.swayT+=dt;
+        game.recoil=Math.max(0,game.recoil-dt*6.5);
+        game.muzzleFlash=Math.max(0,game.muzzleFlash-dt*11);
+        game.hitMarker=Math.max(0,game.hitMarker-dt);
+        if(game.firing)fireWeapon();
+        if(game.reloading){
+          game.reloadProg+=dt/getBlaster().reload;
+          if(game.reloadProg>=1){game.reloading=false;game.reloadProg=0;game.ammo=game.maxAmmo;$('reloadPill').classList.add('hidden');updateHud();}
+        }
+        if(game.mode==='blitz'){game.timeLeft-=dt;if(game.timeLeft<=0){endMatch('BLITZ FINISH');return;}$('hudWaveText').textContent=`BLITZ ${Math.ceil(game.timeLeft)}s`;}
+        else if(game.waveDelay>0){game.waveDelay-=dt;if(game.waveDelay<=0){game.wave++;game.hp=Math.min(game.maxHp,game.hp+35);if(game.emp<3)game.emp++;spawnWave(game.wave);updateHud();}}
+        cv.timer+=dt; if(cv.timer>=0.1){cv.timer=0;runCVTick();}
+        for(const d of game.drones){
+          if(d.flash>0)d.flash-=dt;
+          if(game.stun>0)continue;
+          d.yaw=wrap180(d.yaw+d.vyaw*dt*(d.type==='bot'?Math.sin(game.swayT*0.8+d.phase)*1.6:1));
+          if(game.mode==='blitz'||game.down>0||game.smoke>0)continue;
+          d.cd-=dt;
+          if(d.cd<=0){
+            d.cd=(d.type==='boss'?2.6:3.6+Math.random())*(getAtt(save.equipped).barrel==='suppressor'?1.15:1);
+            if(d.sr>0) spawnBolt(d.sx,d.sy,w*0.5+(Math.random()-0.5)*w*0.5,h,'#FF3B5C',false);
+            tone('square',420,110,0.1,0.06);
+            hurt(d.type==='boss'?18:10); if(!game.active)return;
+          }
+        }
+        tickRules(dt); if(!game.active)return;
+      }
+
+      // ตำแหน่งบนจอของโดรน (ใช้ตรวจการยิง) + 3D Render Pass
+      const drawDrones=()=>{for(const d of game.drones){const p2=drawDrone3D(d,game.swayT);if(p2){d.sx=p2.x;d.sy=p2.y;d.sr=p2.r;}else d.sr=0;}};
+      if(!(gl&&prog)) drawDrones();
+      if(gl&&prog){
+        m4P(M_PROJ,viewFov()*Math.PI/180,w/h,0.1,40);
+        const sk=SKINS[save.skin]||SKINS.default;
+        gl.uniform3fv(loc.uMuzzlePos,[game.aiming?0:0.1,-0.1,-1.15]);
+        gl.uniform3fv(loc.uMuzzleCol,sk.g);
+        gl.uniform1f(loc.uMuzzleInt,game.muzzleFlash*1.4);
+        drawDrones();
+        const att=getAtt(save.equipped), ads=game.aiming;
+        const dip=game.reloading?Math.sin(game.reloadProg*Math.PI):0;
+        if(!(ads&&att.sight==='scope')){
+          gl.clear(gl.DEPTH_BUFFER_BIT);
+          m4P(M_PROJ,(ads?48:55)*Math.PI/180,w/h,0.05,20);
+          m4T(M_ROOT,
+            ads?0:Math.min(0.2,0.16*w/h*0.62)+Math.sin(game.swayT*2.1)*0.004,
+            (ads?-(SIGHT_Y[att.sight]):-0.175+Math.cos(game.swayT*4.2)*0.003)-dip*0.09,
+            (ads?-0.54:-0.5)+game.recoil*0.05);
+          m4RY(M_T1,ads?0:0.13); m4Mul(M_ROOT,M_ROOT,M_T1);
+          m4RX(M_T1,game.recoil*(ads?0.025:0.09)+dip*0.25); m4Mul(M_ROOT,M_ROOT,M_T1);
+          m4RZ(M_T1,dip*0.6); m4Mul(M_ROOT,M_ROOT,M_T1);
+          drawWeapon3D(M_ROOT,getBlaster(),sk,true,game.reloadProg,game.muzzleFlash);
+          // ตำแหน่งปากกระบอกบนจอ สำหรับเส้นเลเซอร์
+          m4Mul(M_MVP,M_PROJ,M_ROOT);
+          const q=curMuzzle, c=i=>M_MVP[i]*q[0]+M_MVP[4+i]*q[1]+M_MVP[8+i]*q[2]+M_MVP[12+i];
+          if(c(3)>0.01){muzzlePt.x=(c(0)/c(3)*0.5+0.5)*w;muzzlePt.y=(0.5-c(1)/c(3)*0.5)*h;}
+          for(const b of bolts) if(b.active&&b.mine){b.x1=muzzlePt.x;b.y1=muzzlePt.y;}
+        } else { muzzlePt.x=w*0.5; muzzlePt.y=h*0.8; }
+      }
+
+      // Radar update
+      radarTick+=dt;
+      if(radarTick>0.08){
+        radarTick=0; let bh='';
+        for(const d of game.drones){
+          let dy=d.yaw-game.yaw; while(dy>180)dy-=360; while(dy<-180)dy+=360;
+          const pct=Math.max(4,Math.min(96,50+(dy/180)*50));
+          bh+=`<span style="position:absolute;top:50%;left:${pct}%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:99px;background:${d.type==='boss'?'#F5C451':'#FF3B5C'};"></span>`;
+        }
+        $('radarBlips').innerHTML=bh;
+      }
+
+      // CV Brackets & Crosshair lock detection
+      const cx=w*0.5, cy=h*0.5;
+      let lockedDist=0;
+      for(const t of cv.targets){
+        fx.strokeStyle=t.kind==='color'?'#F5C451':'#22D3EE'; fx.lineWidth=2.5;
+        fx.strokeRect(t.x,t.y,t.w,t.h);
+        if(cx>=t.x&&cx<=t.x+t.w&&cy>=t.y&&cy<=t.y+t.h) lockedDist=t.dist;
+      }
+      for(const d of game.drones){
+        if(d.sr<=0)continue;
+        if(Math.hypot(cx-d.sx,cy-d.sy)<=d.sr*1.25) lockedDist=d.dist;
+        const bw=Math.min(60,d.sr*1.4);
+        fx.fillStyle='rgba(11,18,32,0.8)'; fx.fillRect(d.sx-bw/2,d.sy-d.sr-11,bw,5);
+        fx.fillStyle=d.type==='boss'?'#F5C451':'#22D3EE';
+        fx.fillRect(d.sx-bw/2,d.sy-d.sr-11,bw*Math.max(0,d.hp/d.maxHp),5);
+      }
+      for(const b of bolts){if(!b.active)continue;b.life-=fxDt;if(b.life<=0){b.active=false;continue;}fx.strokeStyle=b.col;fx.lineWidth=7;fx.beginPath();fx.moveTo(b.x1,b.y1);fx.lineTo(b.x2,b.y2);fx.stroke();fx.strokeStyle='#fff';fx.lineWidth=2.5;fx.beginPath();fx.moveTo(b.x1,b.y1);fx.lineTo(b.x2,b.y2);fx.stroke();}
+      for(const p of sparks){if(!p.active)continue;p.life-=fxDt;if(p.life<=0){p.active=false;continue;}p.x+=p.vx*fxDt;p.y+=p.vy*fxDt;p.vy+=320*fxDt;fx.fillStyle=p.col;fx.fillRect(p.x,p.y,p.s,p.s);}
+      fx.font='bold 13px Orbitron, sans-serif'; fx.textAlign='center';
+      for(const f of floats){if(!f.active)continue;f.life-=fxDt;if(f.life<=0){f.active=false;continue;}f.y-=36*fxDt;fx.fillStyle=f.col;fx.fillText(f.text,f.x,f.y);}
+      if(game.empRing>0){game.empRing=Math.max(0,game.empRing-fxDt*1.9);fx.strokeStyle='#22D3EE';fx.lineWidth=7;fx.beginPath();fx.arc(w/2,h/2,(1-game.empRing)*Math.max(w,h)*0.65,0,6.283);fx.stroke();}
+
+      // เตือนก่อนถูกยิง และลูกศรชี้ศัตรูนอกจอ
+      for(const d of game.drones){
+        const on=d.sr>0&&d.sx>0&&d.sx<w&&d.sy>0&&d.sy<h, warn=game.mode!=='blitz'&&d.cd<0.9&&game.stun<=0&&game.smoke<=0;
+        if(on){ if(warn){fx.strokeStyle='#FF3B5C';fx.lineWidth=3;fx.beginPath();fx.arc(d.sx,d.sy,d.sr*(1+d.cd),0,6.283);fx.stroke();} continue; }
+        const [vx,vy]=toView(d.yaw,d.pitch,1), a=Math.atan2(-vy,vx), R=Math.min(w,h)*0.3;
+        fx.save();fx.translate(cx+Math.cos(a)*R,cy+Math.sin(a)*R);fx.rotate(a);
+        fx.fillStyle=warn?'#FF3B5C':'rgba(245,196,81,0.85)';fx.beginPath();fx.moveTo(14,0);fx.lineTo(-4,-9);fx.lineTo(-4,9);fx.fill();fx.restore();
+      }
+      if(game.aiming&&getAtt(save.equipped).sight==='scope'){
+        const R=h*0.42; fx.fillStyle='rgba(2,4,8,0.94)';fx.beginPath();fx.rect(0,0,w,h);fx.arc(cx,cy,R,0,6.283,true);fx.fill();
+        fx.strokeStyle='#05080d';fx.lineWidth=12;fx.beginPath();fx.arc(cx,cy,R,0,6.283);fx.stroke();
+        fx.strokeStyle='rgba(255,255,255,0.6)';fx.lineWidth=1;fx.beginPath();fx.moveTo(cx-R,cy);fx.lineTo(cx+R,cy);fx.moveTo(cx,cy-R);fx.lineTo(cx,cy+R);fx.stroke();
+      }
+
+      // Crosshair
+      const lockCol=lockedDist>0?'#10B981':'#ffffff';
+      fx.strokeStyle=lockCol; fx.lineWidth=2;
+      fx.beginPath(); fx.arc(cx,cy,game.aiming?9:15,0,6.283); fx.stroke();
+      fx.fillStyle=lockCol; fx.fillRect(cx-2,cy-2,4,4);
+      if(lockedDist>0){
+        fx.fillStyle='#10B981'; fx.font='bold 11px Orbitron, sans-serif';
+        fx.fillText(`[LOCKED ${lockedDist.toFixed(1)}m]`,cx,cy+30);
+      }
+      if(game.hitMarker>0){
+        fx.strokeStyle='#F5C451'; fx.lineWidth=2.5;
+        fx.beginPath();
+        fx.moveTo(cx-10,cy-10);fx.lineTo(cx-4,cy-4); fx.moveTo(cx+10,cy-10);fx.lineTo(cx+4,cy-4);
+        fx.moveTo(cx-10,cy+10);fx.lineTo(cx-4,cy+4); fx.moveTo(cx+10,cy+10);fx.lineTo(cx+4,cy+4);
+        fx.stroke();
+      }
+    }
+    requestAnimationFrame(loop);
+
+    /* ========================================================
+       6. UI BINDINGS (HUB, ARMORY, SUPPLY DROPS, MISSIONS, RANK)
+    ========================================================= */
+    let selectedId=save.equipped;
+    function refreshTopBar(){
+      $('topLv').textContent=save.level;
+      $('topCoins').textContent=save.coins.toLocaleString();
+      $('topGems').textContent=save.gems.toLocaleString();
+      $('dropCoins').textContent=save.coins.toLocaleString();
+      $('dropTokens').textContent=save.tokens;
+      $('hubCamState').textContent=save.camEnabled?'เปิด':'ปิด';
+      $('hubCamToggle').classList.toggle('on',save.camEnabled);
+      $('setSoundBtn').classList.toggle('on',save.sound);
+      $('aiMotionBtn').classList.toggle('on',save.motionOn);
+      $('aiColorBtn').classList.toggle('on',save.colorOn);
+      $('setSoundBtn').textContent=`🔊 เสียง: ${save.sound?'เปิด':'ปิด'}`;
+      $('stageGunName').textContent=(BLASTERS.find(b=>b.id===selectedId)||BLASTERS[0]).name;
+      $('quickMissions').innerHTML=save.missions.slice(0,2).map(m=>`<div>▸ ${m.text} <span style="color:var(--emerald);">${m.cur}/${m.goal}</span></div>`).join('');
+    }
+
+    function renderArmory(){
+      const list=$('blasterList'); list.innerHTML='';
+      BLASTERS.forEach(b=>{
+        const own=save.unlocked.includes(b.id), lv=save.levels[b.id]||1;
+        const el=document.createElement('button');
+        el.className='btn';
+        el.style.cssText=`width:100%;text-align:left;padding:8px 10px;border-color:${b.id===selectedId?'var(--gold)':'rgba(148,163,184,0.22)'};background:${b.id===selectedId?'rgba(245,196,81,0.16)':'rgba(15,25,44,0.85)'};`;
+        el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;"><span>${b.icon} ${b.name}</span><span style="color:var(--gold);font-size:10px;">${'★'.repeat(lv)}</span></div><div style="font-size:9px;color:${own?'var(--emerald)':'var(--muted)'};">${b.rarity} · ${own?'ปลดล็อกแล้ว':'ล็อก'}</div>`;
+        el.onclick=()=>{selectedId=b.id;renderArmory();refreshTopBar();};
+        list.appendChild(el);
+      });
+      renderAttachments();
+      const base=BLASTERS.find(b=>b.id===selectedId)||BLASTERS[0];
+      const lv=save.levels[base.id]||1, own=save.unlocked.includes(base.id);
+      $('armName').textContent=base.name; $('armRarity').textContent=base.rarity; $('armDesc').textContent=base.desc;
+      const dmg=Math.round(base.dmg*(1+(lv-1)*0.14));
+      $('armStats').innerHTML=[['Damage',dmg,100],['Fire Rate',Math.round(1000/base.rof*10),100],['Range',base.range,100],['Mobility',base.mob,100]]
+        .map(([k,v,m])=>`<div><div style="display:flex;justify-content:space-between;font-size:10px;"><span style="color:var(--muted);">${k}</span><span class="font-hud">${v}</span></div><div class="stat-track"><div class="stat-fill" style="width:${Math.min(100,v/m*100)}%"></div></div></div>`).join('');
+      const skRow=$('armSkins'); skRow.innerHTML='';
+      Object.entries(SKINS).forEach(([k,sk])=>{
+        const has=save.skins.includes(k), bt=document.createElement('button');
+        bt.className=`chip ${save.skin===k?'on':''}`; bt.style.fontSize='10px'; bt.style.opacity=has?'1':'0.45';
+        bt.textContent=has?sk.name:`🔒 ${sk.name}`;
+        bt.onclick=()=>{if(!has)return toast('ปลดล็อกได้จาก Supply Drop');save.skin=k;persist();renderArmory();};
+        skRow.appendChild(bt);
+      });
+      const up=$('armUpgradeBtn'), eq=$('armEquipBtn'), cost=200*lv;
+      if(!own){
+        up.textContent=`ปลดล็อก (${base.cost} L)`; eq.classList.add('hidden');
+        up.onclick=()=>{if(save.coins<base.cost)return toast('เหรียญไม่พอ');save.coins-=base.cost;save.unlocked.push(base.id);save.equipped=base.id;persist();renderArmory();};
+      } else {
+        eq.classList.remove('hidden'); eq.textContent=save.equipped===base.id?'ติดตั้งอยู่':'ติดตั้ง (EQUIP)';
+        eq.onclick=()=>{save.equipped=base.id;persist();renderArmory();toast(`ติดตั้ง ${base.name} แล้ว`);};
+        up.textContent=lv>=5?'MAX LV.5':`อัปเกรด (${cost} L)`;
+        up.onclick=lv>=5?null:()=>{if(save.coins<cost)return toast('เหรียญไม่พอ');save.coins-=cost;save.levels[base.id]=lv+1;persist();renderArmory();toast(`อัปเกรด ${base.name} Lv.${lv+1}`);};
+      }
+    }
+
+    const ATTACH={
+      sight:['ศูนย์เล็ง',[['reddot','จุดแดง'],['holo','โฮโลแกรม'],['scope','สโคปซูม']]],
+      barrel:['ลำกล้อง',[['standard','มาตรฐาน'],['long','ยาว แรง+'],['suppressor','เก็บเสียง']]],
+      mag:['แม็กกาซีน',[['standard','มาตรฐาน'],['extended','จุ+50%'],['quick','รีโหลดไว']]]
+    };
+    function renderAttachments(){
+      const box=$('armAttach'), a=getAtt(selectedId); box.innerHTML='';
+      Object.entries(ATTACH).forEach(([slot,[label,opts]])=>{
+        const row=document.createElement('div'); row.style.cssText='display:flex;flex-wrap:wrap;gap:3px;align-items:center;margin-top:4px;';
+        row.innerHTML=`<span style="font-size:10px;color:var(--muted);width:100%;">${label}</span>`;
+        opts.forEach(([v,t])=>{const c=document.createElement('button');c.className=`chip ${a[slot]===v?'on':''}`;c.style.cssText='font-size:9px;padding:3px 8px;';c.textContent=t;
+          c.onclick=()=>{save.attach=save.attach||{};save.attach[selectedId]=Object.assign(getAtt(selectedId),{[slot]:v});persist();renderArmory();};row.appendChild(c);});
+        box.appendChild(row);
+      });
+    }
+
+    function renderMissions(){
+      $('missionList').innerHTML=save.missions.map(m=>{
+        const done=m.cur>=m.goal;
+        return `<div class="myth-card" style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;"><div><div style="font-weight:700;font-size:13px;">${m.text}</div><div style="font-size:10px;color:var(--muted);">${m.cur}/${m.goal} · รางวัล +${m.reward} L</div></div><button class="btn claim-m ${m.claimed?'':done?'btn-gold':''}" data-id="${m.id}" style="padding:5px 10px;font-size:11px;">${m.claimed?'รับแล้ว':done?'รับรางวัล':'กำลังทำ'}</button></div>`;
+      }).join('');
+      document.querySelectorAll('.claim-m').forEach(b=>b.onclick=()=>{
+        const m=save.missions.find(x=>x.id===b.dataset.id); if(!m||m.claimed||m.cur<m.goal)return;
+        m.claimed=true; save.coins+=m.reward; persist(); renderMissions(); toast(`รับ +${m.reward} L!`);
+      });
+    }
+
+    function renderRank(){
+      const acc=save.shots?Math.round(save.hits/save.shots*100):0;
+      $('statsGrid').innerHTML=[['Tags',save.tags],['Accuracy',`${acc}%`],['Best Wave',save.bestWave],['Best Score',save.bestScore]]
+        .map(([k,v])=>`<div class="myth-card" style="text-align:center;padding:8px;"><div style="font-size:10px;color:var(--muted);">${k}</div><div class="font-hud" style="font-size:16px;color:var(--cyan);">${v}</div></div>`).join('');
+      const rows=[['เทพอัสนี_TH',Math.max(4200,save.bestScore+900)],['คุณ (Me)',save.bestScore],['NagaSniper',1980],['VayuRunner',1420]].sort((a,b)=>b[1]-a[1]);
+      $('lbList').innerHTML=rows.map(([n,s],i)=>`<div class="myth-card" style="display:flex;justify-content:space-between;padding:7px 10px;font-size:12px;"><span>#${i+1} ${n}</span><span class="font-hud" style="color:var(--gold);">${s.toLocaleString()}</span></div>`).join('');
+    }
+
+    function renderPips(tier){
+      const n=tier==='LEGENDARY'?5:tier==='EPIC'?4:tier==='RARE'?3:2;
+      let h=''; for(let i=0;i<5;i++) h+=`<span style="width:11px;height:11px;transform:rotate(45deg);display:inline-block;background:${i<n?'#F5C451':'rgba(255,255,255,0.2)'};box-shadow:${i<n?'0 0 8px #F5C451':'none'};"></span>`;
+      $('dropPips').innerHTML=h;
+    }
+    renderPips('LEGENDARY');
+
+    let dropOpen=false, dropTimer=null, pendTier='LEGENDARY';
+    function finishDrop(tier){
+      dropOpen=false; $('crateWrap').className='crate-float';
+      $('dropRarityTxt').textContent=tier; renderPips(tier);
+      let name='+120 L';
+      const lckB=BLASTERS.filter(b=>!save.unlocked.includes(b.id));
+      const lckS=Object.keys(SKINS).filter(k=>!save.skins.includes(k));
+      if(tier==='LEGENDARY'&&lckB.length){save.unlocked.push(lckB[0].id);name=`ปลดล็อก ${lckB[0].name}!`;sfx.legend();}
+      else if((tier==='EPIC'||tier==='RARE')&&lckS.length){save.skins.push(lckS[0]);name=`สกิน ${SKINS[lckS[0]].name}!`;sfx.kill();}
+      else{const bonus=tier==='LEGENDARY'?600:tier==='EPIC'?320:tier==='RARE'?180:120;save.coins+=bonus;name=`+${bonus} L`;sfx.hit();}
+      $('dropRewardTier').textContent=tier; $('dropRewardName').textContent=name;
+      $('dropRewardBox').classList.remove('hidden');
+      const m3=save.missions.find(x=>x.id==='m3'); if(m3&&!m3.claimed)m3.cur=1;
+      persist();
+    }
+    function startDrop(free){
+      if(dropOpen)return; unlockAudio();
+      if(free){if(save.tokens>0)save.tokens--;else if(save.coins>=150)save.coins-=150;else return toast('กล่องฟรี/เหรียญไม่พอ');}
+      else{if(save.coins<340)return toast('ต้องใช้ 340 L');save.coins-=340;}
+      persist(); dropOpen=true; $('dropRewardBox').classList.add('hidden'); $('crateWrap').className='crate-shake';
+      const r=Math.random()*100; pendTier=r<5?'LEGENDARY':r<17?'EPIC':r<45?'RARE':'COMMON';
+      dropTimer=setTimeout(()=>finishDrop(pendTier),850);
+    }
+
+    function switchTab(t){
+      game.activeTab=t;
+      document.querySelectorAll('.nav-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
+      document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active',p.id===`tab-${t}`));
+      if(t==='blasters')renderArmory();
+      if(t==='missions'){resetDailyMissions();persist();renderMissions();}
+      if(t==='rank')renderRank();
+    }
+    document.querySelectorAll('.nav-tab').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+    $('dropBackBtn').onclick=()=>switchTab('play');
+    $('openDropFreeBtn').onclick=()=>startDrop(true);
+    $('openDropGoldBtn').onclick=()=>startDrop(false);
+    $('skipDropBtn').onclick=()=>{if(!dropOpen)return;clearTimeout(dropTimer);finishDrop(pendTier);};
+    $('oddsBtn').onclick=()=>$('oddsModal').classList.add('open');
+    $('closeOddsBtn').onclick=()=>$('oddsModal').classList.remove('open');
+
+    document.querySelectorAll('.mode-pick').forEach(b=>b.onclick=()=>{
+      document.querySelectorAll('.mode-pick').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on'); game.mode=b.dataset.mode;
+    });
+    $('bigPlayBtn').onclick=()=>launchGame(game.mode);
+    $('hubCamToggle').onclick=()=>{save.camEnabled=!save.camEnabled;persist();if(save.camEnabled)toast('เปิดใช้กล้อง AR เมื่อเริ่มเกม');else stopCamera();};
+    $('hubAiBtn').onclick=()=>$('aiModal').classList.add('open');
+    $('closeAiBtn').onclick=()=>$('aiModal').classList.remove('open');
+    $('openSettingsBtn').onclick=()=>$('settingsModal').classList.add('open');
+    $('closeSettingsBtn').onclick=()=>$('settingsModal').classList.remove('open');
+    $('setSoundBtn').onclick=()=>{save.sound=!save.sound;persist();};
+    $('setFlipBtn').onclick=()=>{const f=cam.facing==='environment'?'user':'environment';if(cam.live)return startCamera(f);cam.facing=f;toast(f==='user'?'เลือกกล้องหน้าแล้ว':'เลือกกล้องหลังแล้ว');};
+    $('hudFlipBtn').onclick=()=>startCamera(cam.facing==='environment'?'user':'environment');
+    $('hudAiPickBtn').onclick=()=>{game.pickMode=true;game.firing=false;$('pickBanner').classList.remove('hidden');};
+    $('cancelPickBtn').onclick=()=>{game.pickMode=false;$('pickBanner').classList.add('hidden');};
+    $('aiMotionBtn').onclick=()=>{save.motionOn=!save.motionOn;$('aiMotionBtn').classList.toggle('on',save.motionOn);persist();};
+    $('aiColorBtn').onclick=()=>{save.colorOn=!save.colorOn;$('aiColorBtn').classList.toggle('on',save.colorOn);persist();};
+    document.querySelectorAll('.preset-btn').forEach(b=>b.onclick=()=>{save.targetH=Number(b.dataset.h);save.targetName=b.dataset.n;save.colorOn=true;$('aiColorBtn').classList.add('on');persist();toast(`ตั้งเป้าสีเสื้อ: ${b.dataset.n}`);});
+    document.querySelectorAll('.qual-chip').forEach(c=>c.onclick=()=>{qualMode=c.dataset.q;save.quality=qualMode;persist();applyQuality();});
+    $('dismissRotateBtn').onclick=()=>$('rotatePrompt').classList.remove('show');
+
+    $('flashBtn').onclick=()=>useGadget('flash');
+    $('smokeBtn').onclick=()=>useGadget('smoke');
+    $('crateWrap').onclick=()=>startDrop(true);
+    $('hudFpsBtn').onclick=()=>{const o=['auto','smooth','realistic'];qualMode=o[(o.indexOf(qualMode)+1)%3];save.quality=qualMode;persist();applyQuality();toast(`กราฟิก: ${{auto:'Auto',smooth:'ลื่นพิเศษ',realistic:'VR สมจริง'}[qualMode]}`);};
+    function setPaused(p){
+      if(!game.active)return;
+      game.paused=p; game.firing=false; drag=null; $('pauseModal').classList.toggle('open',p);
+    }
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)setPaused(true);});
+    window.addEventListener('contextmenu',e=>e.preventDefault());
+
+    // HUD Controls
+    let firePointer=null;
+    $('tagBtn').addEventListener('pointerdown',e=>{e.preventDefault();firePointer=e.pointerId;game.firing=true;fireWeapon();});
+    const stopFire=e=>{if(e.pointerId===firePointer){firePointer=null;game.firing=false;}};
+    window.addEventListener('pointerup',stopFire);
+    window.addEventListener('pointercancel',stopFire);
+    window.addEventListener('blur',()=>{firePointer=null;game.firing=false;});
+    $('reloadBtn').onclick=startReload;
+    $('empBtn').onclick=triggerEmp;
+    $('aimBtn').onclick=()=>{game.aiming=!game.aiming;$('aimBtn').classList.toggle('is-on',game.aiming);};
+    $('boostBtn').onclick=()=>{game.boost=!game.boost;$('boostBtn').classList.toggle('on',game.boost);};
+    $('pauseBtn').onclick=()=>setPaused(true);
+    $('resumeBtn').onclick=()=>setPaused(false);
+    $('restartBtn').onclick=()=>{ $('pauseModal').classList.remove('open'); launchGame(game.mode); };
+    $('quitHubBtn').onclick=()=>{leaveMatch();persist();$('pauseModal').classList.remove('open');$('hubScreen').classList.remove('hidden');switchTab('play');};
+    $('sumAgainBtn').onclick=()=>{ $('summaryModal').classList.remove('open'); launchGame(game.mode); };
+    $('sumHubBtn').onclick=()=>{ $('summaryModal').classList.remove('open'); $('hubScreen').classList.remove('hidden'); switchTab('play'); };
+    $('sumDropBtn').onclick=()=>{ $('summaryModal').classList.remove('open'); $('hubScreen').classList.remove('hidden'); switchTab('drops'); };
+
+    // Aim / Spin Drag
+    glCanvas.addEventListener('pointerdown',e=>{
+      if(game.paused)return;
+      if(game.active&&game.pickMode){pickShirtColor(e.clientX,e.clientY);game.pickMode=false;$('pickBanner').classList.add('hidden');return;}
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+      try{glCanvas.setPointerCapture(e.pointerId);}catch(err){}
+    });
+    glCanvas.addEventListener('pointermove',e=>{
+      if(!drag||e.pointerId!==drag.id)return;
+      const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY;
+      if(game.active){game.dragYaw=wrap180(game.dragYaw-dx*0.24);game.dragPitch=Math.max(-36,Math.min(36,game.dragPitch+dy*0.2));applyView();}
+      else{game.previewYaw+=dx*0.012;game.previewPitch=Math.max(-0.6,Math.min(0.6,game.previewPitch+dy*0.01));}
+    });
+    const endDrag=e=>{if(drag&&e.pointerId===drag.id)drag=null;};
+    glCanvas.addEventListener('pointerup',endDrag);
+    glCanvas.addEventListener('pointercancel',endDrag);
+
+    window.addEventListener('keydown',e=>{
+      if(!game.active)return;
+      if(e.code==='Space'){e.preventDefault();fireWeapon();}
+      if(e.code==='KeyR')startReload();
+      if(e.code==='KeyE')triggerEmp();
+      if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat)setPaused(!game.paused);
+    });
+
+    refreshTopBar();
+  })();
+  </script>
+</body>
+</html>
